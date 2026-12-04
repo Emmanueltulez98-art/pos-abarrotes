@@ -13,6 +13,7 @@ function aVenta(r) {
     pago: Number(r.pago),
     cambio: Number(r.cambio),
     demo: r.demo,
+    clienteId: r.cliente_id || null,
     partidas: (r.venta_partidas || []).map((p) => ({
       productoId: p.producto_id,
       nombre: p.nombre,
@@ -47,11 +48,13 @@ export async function obtenerVentas({ desde, hasta } = {}) {
 }
 
 // Registra la venta, sus partidas y descuenta inventario en una sola operación (función en Supabase)
-export async function registrarVenta({ partidas, pago }) {
+export async function registrarVenta({ partidas, pago, metodo = 'efectivo', clienteId = null }) {
   const { data, error } = await supabase.rpc('registrar_venta', {
     p_tienda: tiendaId(),
     p_partidas: partidas,
-    p_pago: pago,
+    p_pago: metodo === 'fiado' ? 0 : pago,
+    p_metodo: metodo,
+    p_cliente: metodo === 'fiado' ? clienteId : null,
   })
   if (error) throw new Error(error.message)
   return aVenta({ ...data, venta_partidas: partidas.map((p) => ({ ...p, producto_id: p.productoId })) })

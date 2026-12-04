@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { obtenerProductos } from '../data/productos.js'
 import { registrarVenta } from '../data/ventas.js'
 import { nombreTienda } from '../data/sesion.js'
+import { obtenerClientes, guardarCliente } from '../data/fiado.js'
 
 const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })
 const redondear = (n) => Math.round(n * 100) / 100
@@ -37,7 +38,9 @@ export default function Caja() {
   const [seleccion, setSeleccion] = useState(0)
   const [aviso, setAviso] = useState('')
   const [granel, setGranel] = useState(null) // { producto, modo: 'kg'|'dinero', valor, indice }
-  const [cobro, setCobro] = useState(null) // { pago }
+  const [cobro, setCobro] = useState(null) // { metodo, pago, cliente, busqueda, nuevo }
+  const [clientes, setClientes] = useState([])
+  const [errorCobro, setErrorCobro] = useState('')
   const [ticket, setTicket] = useState(null)
   const [guardando, setGuardando] = useState(false)
   const entradaRef = useRef(null)
@@ -160,7 +163,24 @@ export default function Caja() {
 
   function abrirCobro() {
     if (!carrito.length || granel || ticket) return
-    setCobro({ pago: '' })
+    setErrorCobro('')
+    setCobro({ metodo: 'efectivo', pago: '', cliente: null, busqueda: '', nuevo: null })
+    obtenerClientes()
+      .then(setClientes)
+      .catch(() => setClientes([]))
+  }
+
+  async function guardarNuevoCliente() {
+    const nombre = cobro.nuevo.nombre.trim()
+    if (!nombre) return setErrorCobro('Escribe el nombre del cliente.')
+    setErrorCobro('')
+    try {
+      const creado = await guardarCliente({ nombre, telefono: cobro.nuevo.telefono })
+      setClientes((l) => [...l, creado])
+      setCobro((c) => ({ ...c, cliente: creado, nuevo: null, busqueda: '' }))
+    } catch (err) {
+      setErrorCobro(`No se pudo guardar el cliente: ${err.message}`)
+    }
   }
 
   function cerrarCobro() {
@@ -170,14 +190,30 @@ export default function Caja() {
 
   async function confirmarCobro(e) {
     e.preventDefault()
-    const pago = Number(cobro.pago)
-    if (!(pago >= total)) return
     if (guardando) return
+    const esFiado = cobro.metodo === 'fiado'
+    const pago = Number(cobro.pago)
+    if (esFiado ? !cobro.cliente : !(pago >= total)) return
+    if (esFiado && excedeLimite) {
+      const ok = window.confirm(
+        `${cobro.cliente.nombre} rebasará su límite de crédito de ${dinero.format(cobro.cliente.limite)}. ¿Anotar la venta de todos modos?`,
+      )
+      if (!ok) return
+    }
     setGuardando(true)
     try {
-      const venta = await registrarVenta({ partidas: carrito, pago })
+      const venta = await registrarVenta({
+        partidas: carrito,
+        pago,
+        metodo: cobro.metodo,
+        clienteId: cobro.cliente?.id,
+      })
       setCobro(null)
-      setTicket(venta)
+      setTicket(
+        esFiado
+          ? { ...venta, clienteNombre: cobro.cliente.nombre, saldoNuevo: redondear(cobro.cliente.saldo + total) }
+          : venta,
+      )
       setProductos(await obtenerProductos())
     } catch (err) {
       window.alert(`No se pudo registrar la venta: ${err.message}`)
@@ -214,6 +250,15 @@ export default function Caja() {
   const calculoGranel = granel ? calcularGranel(granel) : null
   const pagoNum = cobro ? Number(cobro.pago) : 0
   const alcanza = cobro ? pagoNum >= total : false
+  const esFiadoCobro = cobro?.metodo === 'fiado'
+  const excedeLimite =
+    esFiadoCobro && cobro.cliente && cobro.cliente.limite > 0 && cobro.cliente.saldo + total > cobro.cliente.limite
+  const puedeConfirmar = cobro ? (esFiadoCobro ? !!cobro.cliente : alcanza) : false
+  const clientesFiltrados = cobro
+    ? clientes
+        .filter((c) => c.nombre.toLowerCase().includes(cobro.busqueda.trim().toLowerCase()))
+        .slice(0, 6)
+    : []
 
   return (
     <section className="caja">
@@ -319,12 +364,13 @@ export default function Caja() {
       </div>
 
       <aside className="caja-der barra-cobro">
+        <span className="orbitas" aria-hidden="true" />
         <div className="total-etiqueta">Total</div>
         <div className="total">{dinero.format(total)}</div>
         <div className="sub">
           {articulos} {articulos === 1 ? 'artículo' : 'artículos'}
         </div>
-        <button className="primario grande" disabled={!carrito.length} onClick={abrirCobro}>
+        <button className="dorado grande" disabled={!carrito.length} onClick={abrirCobro}>
           Cobrar <small className="solo-escritorio">(F2)</small>
         </button>
         <button disabled={!carrito.length} onClick={cancelarVenta}>
@@ -405,46 +451,167 @@ export default function Caja() {
       {cobro && (
         <div className="fondo" onKeyDown={(e) => e.key === 'Escape' && cerrarCobro()}>
           <form className="ventana angosta" onSubmit={confirmarCobro}>
-            <h2>Cobrar en efectivo</h2>
+            <h2>Cobrar</h2>
             <div className="total centro">{dinero.format(total)}</div>
 
-            <label>
-              Paga con
-              <input
-                autoFocus
-                type="number"
-                min="0"
-                step="0.5"
-                value={cobro.pago}
-                onChange={(e) => setCobro({ pago: e.target.value })}
-              />
-            </label>
-
-            <div className="atajos">
-              <button type="button" onClick={() => setCobro({ pago: String(total) })}>
-                Exacto
+            <div className="pestanas">
+              <button
+                type="button"
+                className={cobro.metodo === 'efectivo' ? 'activo' : ''}
+                onClick={() => setCobro((c) => ({ ...c, metodo: 'efectivo' }))}
+              >
+                Efectivo
               </button>
-              {BILLETES.filter((b) => b >= total).slice(0, 4).map((b) => (
-                <button type="button" key={b} onClick={() => setCobro({ pago: String(b) })}>
-                  ${b}
-                </button>
-              ))}
+              <button
+                type="button"
+                className={cobro.metodo === 'fiado' ? 'activo' : ''}
+                onClick={() => setCobro((c) => ({ ...c, metodo: 'fiado' }))}
+              >
+                Fiado
+              </button>
             </div>
 
-            <div className={`cambio ${cobro.pago && !alcanza ? 'falta' : ''}`}>
-              {cobro.pago === ''
-                ? 'Escribe con cuánto paga el cliente'
-                : alcanza
-                  ? <>Cambio: <strong>{dinero.format(redondear(pagoNum - total))}</strong></>
-                  : <>Faltan: <strong>{dinero.format(redondear(total - pagoNum))}</strong></>}
-            </div>
+            {cobro.metodo === 'efectivo' ? (
+              <>
+                <label>
+                  Paga con
+                  <input
+                    autoFocus
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={cobro.pago}
+                    onChange={(e) => setCobro((c) => ({ ...c, pago: e.target.value }))}
+                  />
+                </label>
+
+                <div className="atajos">
+                  <button type="button" onClick={() => setCobro((c) => ({ ...c, pago: String(total) }))}>
+                    Exacto
+                  </button>
+                  {BILLETES.filter((b) => b >= total).slice(0, 4).map((b) => (
+                    <button type="button" key={b} onClick={() => setCobro((c) => ({ ...c, pago: String(b) }))}>
+                      ${b}
+                    </button>
+                  ))}
+                </div>
+
+                <div className={`cambio ${cobro.pago && !alcanza ? 'falta' : ''}`}>
+                  {cobro.pago === ''
+                    ? 'Escribe con cuánto paga el cliente'
+                    : alcanza
+                      ? <>Cambio: <strong>{dinero.format(redondear(pagoNum - total))}</strong></>
+                      : <>Faltan: <strong>{dinero.format(redondear(total - pagoNum))}</strong></>}
+                </div>
+              </>
+            ) : cobro.cliente ? (
+              <div className="cliente-elegido">
+                <div>
+                  <strong>{cobro.cliente.nombre}</strong>
+                  <div className="unidad">
+                    Debe {dinero.format(cobro.cliente.saldo)} · con esta venta quedará en{' '}
+                    {dinero.format(redondear(cobro.cliente.saldo + total))}
+                  </div>
+                </div>
+                <button type="button" className="enlace" onClick={() => setCobro((c) => ({ ...c, cliente: null }))}>
+                  Cambiar
+                </button>
+              </div>
+            ) : cobro.nuevo ? (
+              <div className="nuevo-cliente">
+                <label>
+                  Nombre del cliente
+                  <input
+                    autoFocus
+                    value={cobro.nuevo.nombre}
+                    onChange={(e) => setCobro((c) => ({ ...c, nuevo: { ...c.nuevo, nombre: e.target.value } }))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        guardarNuevoCliente()
+                      }
+                    }}
+                    placeholder="Ej. Doña Rosa"
+                  />
+                </label>
+                <label>
+                  Teléfono <small>(opcional, para recordatorios por WhatsApp)</small>
+                  <input
+                    type="tel"
+                    value={cobro.nuevo.telefono}
+                    onChange={(e) => setCobro((c) => ({ ...c, nuevo: { ...c.nuevo, telefono: e.target.value } }))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        guardarNuevoCliente()
+                      }
+                    }}
+                    placeholder="10 dígitos"
+                  />
+                </label>
+                <div className="fila-botones">
+                  <button type="button" onClick={() => setCobro((c) => ({ ...c, nuevo: null }))}>
+                    Cancelar
+                  </button>
+                  <button type="button" className="primario" onClick={guardarNuevoCliente}>
+                    Guardar cliente
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <label>
+                  ¿A quién se le fía?
+                  <input
+                    autoFocus
+                    value={cobro.busqueda}
+                    placeholder="Busca por nombre"
+                    onChange={(e) => setCobro((c) => ({ ...c, busqueda: e.target.value }))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        if (clientesFiltrados.length === 1) setCobro((c) => ({ ...c, cliente: clientesFiltrados[0] }))
+                      }
+                    }}
+                  />
+                </label>
+                <ul className="lista-clientes">
+                  {clientesFiltrados.map((c) => (
+                    <li key={c.id}>
+                      <button type="button" onClick={() => setCobro((x) => ({ ...x, cliente: c }))}>
+                        <span>{c.nombre}</span>
+                        <span className="unidad">{c.saldo > 0 ? `Debe ${dinero.format(c.saldo)}` : 'Sin adeudo'}</span>
+                      </button>
+                    </li>
+                  ))}
+                  {clientesFiltrados.length === 0 && (
+                    <li className="sub">
+                      {clientes.length === 0 ? 'Aún no tienes clientes de fiado.' : 'No hay clientes con ese nombre.'}
+                    </li>
+                  )}
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => setCobro((c) => ({ ...c, nuevo: { nombre: c.busqueda, telefono: '' } }))}
+                >
+                  + Nuevo cliente
+                </button>
+              </>
+            )}
+
+            {excedeLimite && (
+              <p className="advertencia-limite">
+                Con esta venta rebasa su límite de crédito de {dinero.format(cobro.cliente.limite)}.
+              </p>
+            )}
+            {errorCobro && <p className="error">{errorCobro}</p>}
 
             <div className="botones">
               <button type="button" onClick={cerrarCobro}>
                 Regresar
               </button>
-              <button type="submit" className="primario" disabled={!alcanza || guardando}>
-                {guardando ? 'Guardando…' : 'Confirmar venta'}
+              <button type="submit" className="primario" disabled={!puedeConfirmar || guardando}>
+                {guardando ? 'Guardando…' : esFiadoCobro ? 'Anotar a su cuenta' : 'Confirmar venta'}
               </button>
             </div>
           </form>
@@ -474,10 +641,20 @@ export default function Caja() {
             ))}
             <hr />
             <div className="linea-ticket"><strong>TOTAL</strong><strong>{dinero.format(ticket.total)}</strong></div>
-            <div className="linea-ticket"><span>Efectivo</span><span>{dinero.format(ticket.pago)}</span></div>
-            <div className="linea-ticket"><span>Cambio</span><span>{dinero.format(ticket.cambio)}</span></div>
+            {ticket.metodoPago === 'fiado' ? (
+              <>
+                <div className="linea-ticket"><span>Fiado a</span><span>{ticket.clienteNombre}</span></div>
+                <div className="linea-ticket"><span>Saldo pendiente</span><span>{dinero.format(ticket.saldoNuevo)}</span></div>
+              </>
+            ) : (
+              <>
+                <div className="linea-ticket"><span>Efectivo</span><span>{dinero.format(ticket.pago)}</span></div>
+                <div className="linea-ticket"><span>Cambio</span><span>{dinero.format(ticket.cambio)}</span></div>
+              </>
+            )}
             <hr />
             <div className="centro sub">¡Gracias por su compra!</div>
+            <div className="firma-ticket">Orbe Tienda</div>
             <button className="primario grande" autoFocus onClick={nuevaVenta}>
               Nueva venta
             </button>

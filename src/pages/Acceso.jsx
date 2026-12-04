@@ -62,10 +62,18 @@ export default function Acceso() {
   }
 
   return (
-    <div className="acceso">
+    <div className="acceso acceso-dividido">
+      <aside className="acceso-arte" aria-hidden="true">
+        <span className="orbitas" />
+        <img className="arte-logo" src="/orbe-mark-dark.svg" alt="" />
+        <p className="arte-lema">Tu negocio, en el centro.</p>
+        <p className="arte-sub">Ventas, inventario y reportes de tu tienda en un solo lugar, desde la computadora o el celular.</p>
+      </aside>
+      <div className="acceso-lado">
       <form className="ventana" onSubmit={alEnviar}>
         <div className="marca-acceso">
-          Punto de Venta <span>Abarrotes</span>
+          <img src="/orbe-logo.svg" alt="Orbe" />
+          <span>Tienda</span>
         </div>
         <h2>{TITULOS[modo]}</h2>
         {modo === 'recuperar' && (
@@ -111,6 +119,7 @@ export default function Acceso() {
           </button>
         )}
       </form>
+      </div>
     </div>
   )
 }
@@ -150,7 +159,8 @@ export function NuevaContrasena({ alTerminar }) {
     <div className="acceso">
       <form className="ventana" onSubmit={alEnviar}>
         <div className="marca-acceso">
-          Punto de Venta <span>Abarrotes</span>
+          <img src="/orbe-logo.svg" alt="Orbe" />
+          <span>Tienda</span>
         </div>
         <h2>Crea tu nueva contraseña</h2>
         <label>

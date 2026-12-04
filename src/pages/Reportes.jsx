@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { obtenerProductos } from '../data/productos.js'
 import { obtenerVentas } from '../data/ventas.js'
+import { obtenerAbonos } from '../data/fiado.js'
 import { cargarDatosDemo, borrarDatosDemo } from '../data/demo.js'
 
 const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })
@@ -33,6 +34,7 @@ function rango(id) {
 export default function Reportes() {
   const [productos, setProductos] = useState([])
   const [ventas, setVentas] = useState([])
+  const [abonos, setAbonos] = useState([])
   const [periodo, setPeriodo] = useState('hoy')
   const [abierta, setAbierta] = useState(null)
   const [mensaje, setMensaje] = useState('')
@@ -45,6 +47,7 @@ export default function Reportes() {
     try {
       setProductos(await obtenerProductos())
       setVentas(await obtenerVentas({ desde, hasta }))
+      setAbonos(await obtenerAbonos({ desde, hasta }).catch(() => []))
     } catch (e) {
       setMensaje(`No se pudieron cargar los datos: ${e.message}`)
     } finally {
@@ -126,6 +129,9 @@ export default function Reportes() {
     .sort((a, b) => Number(a.existencia) - Number(b.existencia))
 
   const numVentas = datos.delPeriodo.length
+  const ventasFiado = datos.delPeriodo.filter((v) => v.metodoPago === 'fiado').reduce((s, v) => s + v.total, 0)
+  const totalAbonos = abonos.reduce((s, a) => s + a.monto, 0)
+  const efectivoEsperado = datos.total - ventasFiado + totalAbonos
   const promedio = numVentas ? datos.total / numVentas : 0
 
   async function alCargarDemo() {
@@ -173,7 +179,11 @@ export default function Reportes() {
         <div className="kpi destacado">
           <span>Ventas totales</span>
           <strong>{dinero.format(datos.total)}</strong>
-          <small>Efectivo esperado en caja</small>
+          <small>
+            Efectivo esperado en caja: {dinero.format(efectivoEsperado)}
+            {(ventasFiado > 0 || totalAbonos > 0) &&
+              ` (fiado ${dinero.format(ventasFiado)}, abonos ${dinero.format(totalAbonos)})`}
+          </small>
         </div>
         <div className="kpi">
           <span>Número de ventas</span>

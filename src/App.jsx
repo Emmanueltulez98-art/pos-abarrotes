@@ -7,12 +7,14 @@ import Productos from './pages/Productos.jsx'
 import Caja from './pages/Caja.jsx'
 import Reportes from './pages/Reportes.jsx'
 import Entradas from './pages/Entradas.jsx'
+import Fiado from './pages/Fiado.jsx'
 import Icono from './components/Icono.jsx'
 
 const SECCIONES = [
   { id: 'caja', nombre: 'Caja' },
   { id: 'productos', nombre: 'Productos' },
   { id: 'entradas', nombre: 'Entradas' },
+  { id: 'fiado', nombre: 'Fiado' },
   { id: 'reportes', nombre: 'Reportes' },
 ] // el id también es el nombre del ícono
 
@@ -144,12 +146,12 @@ export default function App() {
     <div className="app">
       <header className="barra">
         <div className="marca">
-          <span className="marca-logo">
-            <Icono nombre="tienda" tam={18} />
-          </span>
+          <img className="marca-logo" src="/orbe-mark-dark.svg" alt="Orbe" />
           <div className="marca-texto">
             <strong>{tienda?.nombre}</strong>
-            <small>Punto de venta</small>
+            <small>
+              <span className="marca-producto">Orbe</span> Tienda
+            </small>
           </div>
         </div>
         <nav className="nav-superior">{botonesNav}</nav>
@@ -166,6 +168,7 @@ export default function App() {
         {seccion === 'caja' && <Caja />}
         {seccion === 'productos' && <Productos />}
         {seccion === 'entradas' && <Entradas />}
+        {seccion === 'fiado' && <Fiado />}
         {seccion === 'reportes' && <Reportes />}
       </main>
 
