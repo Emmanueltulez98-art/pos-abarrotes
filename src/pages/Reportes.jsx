@@ -31,7 +31,7 @@ function rango(id) {
   }
 }
 
-export default function Reportes() {
+export default function Reportes({ soloConsulta = false }) {
   const [productos, setProductos] = useState([])
   const [ventas, setVentas] = useState([])
   const [abonos, setAbonos] = useState([])
@@ -285,6 +285,7 @@ export default function Reportes() {
         </div>
       </div>
 
+      {!soloConsulta && (
       <div className="tarjeta pruebas">
         <h3>Datos de prueba</h3>
         <p className="sub">
@@ -297,6 +298,7 @@ export default function Reportes() {
         </div>
         {mensaje && <p className="ok-texto">{mensaje}</p>}
       </div>
+      )}
     </section>
   )
 }

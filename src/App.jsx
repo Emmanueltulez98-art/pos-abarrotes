@@ -9,6 +9,8 @@ import Reportes from './pages/Reportes.jsx'
 import Entradas from './pages/Entradas.jsx'
 import Fiado from './pages/Fiado.jsx'
 import Icono from './components/Icono.jsx'
+import Planes, { ConfirmandoPago, Bloqueado } from './pages/Planes.jsx'
+import { obtenerSuscripcion, estaActiva, abrirPortal } from './data/suscripcion.js'
 
 const SECCIONES = [
   { id: 'caja', nombre: 'Caja' },
@@ -25,6 +27,9 @@ export default function App() {
   const [error, setError] = useState('')
   const [seccion, setSeccion] = useState('caja')
   const [recuperando, setRecuperando] = useState(false) // true al abrir el enlace de recuperación
+  const [suscripcion, setSuscripcion] = useState(null)
+  const [verPlanes, setVerPlanes] = useState(false)
+  const [confirmandoPago, setConfirmandoPago] = useState(false)
 
   // Escuchar si el usuario entra o sale
   useEffect(() => {
@@ -55,7 +60,7 @@ export default function App() {
           setTienda(t)
           setTiendaActual(t)
           setSeccion('caja')
-          setEstado('listo')
+          return cargarSuscripcion().then(() => setEstado('listo'))
         } else {
           setEstado('crear-tienda')
         }
@@ -70,7 +75,34 @@ export default function App() {
     const t = await crearTienda(nombre)
     setTienda(t)
     setTiendaActual(t)
+    await cargarSuscripcion()
     setEstado('listo')
+  }
+
+  // Lee la suscripción. Si regresamos de Stripe (?pago=ok), espera a que el aviso del pago llegue.
+  async function cargarSuscripcion() {
+    let s = await obtenerSuscripcion().catch(() => null)
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('pago') === 'ok' && !estaActiva(s)) {
+      setConfirmandoPago(true)
+      for (let i = 0; i < 15 && !estaActiva(s); i++) {
+        await new Promise((r) => setTimeout(r, 2000))
+        s = await obtenerSuscripcion().catch(() => s)
+      }
+      setConfirmandoPago(false)
+    }
+    if (params.has('pago')) window.history.replaceState(null, '', window.location.pathname)
+    setSuscripcion(s)
+    setVerPlanes(false)
+    return s
+  }
+
+  async function administrarSuscripcion() {
+    try {
+      await abrirPortal()
+    } catch (e) {
+      window.alert(`No se pudo abrir tu suscripción: ${e.message}`)
+    }
   }
 
   const salir = () => supabase.auth.signOut()
@@ -127,6 +159,23 @@ export default function App() {
   }
   if (estado === 'acceso') return <Acceso />
   if (estado === 'crear-tienda') return <CrearTienda alCrear={alCrearTienda} alSalir={salir} />
+  if (confirmandoPago) return <ConfirmandoPago />
+
+  const activa = estaActiva(suscripcion)
+  const soloConsulta = !activa
+  // Portal de pago: una cuenta que nunca ha pagado no entra a la app hasta suscribirse
+  if (!activa && !suscripcion?.yaPago) {
+    return <Planes nombreTienda={tienda?.nombre} alSalir={salir} />
+  }
+  if (verPlanes) {
+    return (
+      <Planes nombreTienda={tienda?.nombre} vencida={soloConsulta} alSalir={salir} alCerrar={() => setVerPlanes(false)} />
+    )
+  }
+  const renovar = () => (suscripcion?.tieneCliente && suscripcion.estado !== 'canceled' ? administrarSuscripcion() : setVerPlanes(true))
+  const finPeriodo = suscripcion?.periodoFin
+    ? new Date(suscripcion.periodoFin).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })
+    : ''
 
   const botonesNav = SECCIONES.map((s) => (
     <button
@@ -156,7 +205,13 @@ export default function App() {
         </div>
         <nav className="nav-superior">{botonesNav}</nav>
         <div className="usuario">
-          <span className="solo-escritorio">{sesion?.user?.email}</span>
+          {suscripcion?.tieneCliente && (
+            <button onClick={administrarSuscripcion} title="Mi suscripción">
+              <Icono nombre="tarjeta" tam={18} />
+              <span className="solo-escritorio">Mi suscripción</span>
+            </button>
+          )}
+          <span className="solo-escritorio correo-usuario">{sesion?.user?.email}</span>
           <button onClick={salir} title="Salir">
             <Icono nombre="salir" tam={18} />
             <span className="solo-escritorio">Salir</span>
@@ -165,11 +220,38 @@ export default function App() {
       </header>
 
       <main className="contenido">
-        {seccion === 'caja' && <Caja />}
-        {seccion === 'productos' && <Productos />}
-        {seccion === 'entradas' && <Entradas />}
+        {soloConsulta && (
+          <div className="aviso-suscripcion">
+            <p>
+              <strong>Modo consulta.</strong> Tu suscripción no está activa: puedes ver tu información, pero no vender ni
+              registrar mercancía.
+            </p>
+            <button className="dorado" onClick={() => setVerPlanes(true)}>
+              Renovar
+            </button>
+          </div>
+        )}
+        {!soloConsulta && suscripcion?.estado === 'past_due' && (
+          <div className="aviso-suscripcion">
+            <p>
+              <strong>No pudimos cobrar tu suscripción.</strong> Actualiza tu tarjeta para no perder el acceso a la caja.
+            </p>
+            <button className="dorado" onClick={administrarSuscripcion}>
+              Actualizar tarjeta
+            </button>
+          </div>
+        )}
+        {!soloConsulta && suscripcion?.cancelarAlFinal && (
+          <div className="aviso-suscripcion suave">
+            <p>Cancelaste tu suscripción: la caja funcionará hasta el {finPeriodo}.</p>
+            <button onClick={administrarSuscripcion}>Reactivar</button>
+          </div>
+        )}
+        {seccion === 'caja' && (soloConsulta ? <Bloqueado seccion="caja" alRenovar={renovar} /> : <Caja />)}
+        {seccion === 'productos' && <Productos soloConsulta={soloConsulta} />}
+        {seccion === 'entradas' && (soloConsulta ? <Bloqueado seccion="entradas" alRenovar={renovar} /> : <Entradas />)}
         {seccion === 'fiado' && <Fiado />}
-        {seccion === 'reportes' && <Reportes />}
+        {seccion === 'reportes' && <Reportes soloConsulta={soloConsulta} />}
       </main>
 
       <nav className="nav-inferior">{botonesNav}</nav>

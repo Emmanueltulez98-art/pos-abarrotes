@@ -31,7 +31,7 @@ function estado(p) {
   return { texto: 'OK', clase: 'ok' }
 }
 
-export default function Productos() {
+export default function Productos({ soloConsulta = false }) {
   const [productos, setProductos] = useState([])
   const [busqueda, setBusqueda] = useState('')
   const [form, setForm] = useState(null) // null = formulario cerrado
@@ -92,7 +92,7 @@ export default function Productos() {
   // - si el producto existe, se abre para editarlo
   // - si no existe, se abre el formulario de producto nuevo con ese código
   function alPresionarTeclaBuscador(e) {
-    if (e.key !== 'Enter') return
+    if (e.key !== 'Enter' || soloConsulta) return
     const texto = busqueda.trim()
     if (!texto) return
     const encontrado = productos.find((p) => p.codigo === texto)
@@ -165,9 +165,11 @@ export default function Productos() {
             {conAlerta > 0 && <span className="aviso"> · {conAlerta} con existencia baja o agotados</span>}
           </p>
         </div>
-        <button className="primario" onClick={() => abrirNuevo()}>
-          + Nuevo producto
-        </button>
+        {!soloConsulta && (
+          <button className="primario" onClick={() => abrirNuevo()}>
+            + Nuevo producto
+          </button>
+        )}
       </div>
 
       <input
@@ -218,12 +220,14 @@ export default function Productos() {
                   <td data-label="Estado">
                     <span className={`estado ${est.clase}`}>{est.texto}</span>
                   </td>
+                  {!soloConsulta && (
                   <td className="acciones">
                     <button onClick={() => abrirEditar(p)}>Editar</button>
                     <button className="peligro" onClick={() => alEliminar(p)}>
                       Eliminar
                     </button>
                   </td>
+                  )}
                 </tr>
               )
             })}

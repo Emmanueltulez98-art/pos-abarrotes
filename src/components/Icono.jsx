@@ -36,6 +36,12 @@ const TRAZOS = {
       <path d="M9.5 16H14" />
     </>
   ),
+  tarjeta: (
+    <>
+      <rect width="20" height="14" x="2" y="5" rx="2" />
+      <line x1="2" x2="22" y1="10" y2="10" />
+    </>
+  ),
   reportes: (
     <>
       <path d="M3 3v18h18" />

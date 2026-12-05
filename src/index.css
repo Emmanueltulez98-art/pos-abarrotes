@@ -440,6 +440,60 @@ code { background: #eaeef6; padding: 0.05rem 0.35rem; border-radius: 4px; font-s
 .lista-clientes button:hover:not(:disabled) { background: var(--primario-suave); border-color: var(--primario-suave); }
 .advertencia-limite { margin: 0; padding: 0.7rem 0.9rem; border-radius: var(--radio-chico); background: var(--bajo-suave); color: var(--bajo); font-size: 0.88rem; font-weight: 500; }
 
+/* Suscripción: planes, avisos y modo consulta */
+.usuario { flex-wrap: wrap; }
+.usuario button[title='Mi suscripción'] { flex-basis: 100%; justify-content: flex-start; margin-bottom: 0.35rem; }
+.correo-usuario { flex: 1; min-width: 0; }
+
+.planes { min-height: 100vh; background: var(--fondo); }
+.planes-barra { display: flex; align-items: center; justify-content: space-between; padding: 1.2rem 2rem; }
+.planes-barra img { height: 34px; }
+.planes-acciones { display: flex; align-items: center; gap: 1rem; }
+.planes-contenido { max-width: 900px; margin: 0 auto; padding: 1.5rem 1.5rem 4rem; text-align: center; }
+.planes-contenido h1 { font-size: clamp(2rem, 4.5vw, 3rem); line-height: 1.05; margin: 0.5rem 0 0.8rem; letter-spacing: -0.035em; }
+.planes-intro { color: var(--suave); font-size: 1.08rem; max-width: 52ch; margin: 0 auto 2.2rem; line-height: 1.5; }
+.planes-opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; text-align: left; align-items: stretch; }
+.plan {
+  position: relative; overflow: hidden;
+  display: flex; flex-direction: column; gap: 0.6rem;
+  background: var(--tarjeta); border-radius: var(--radio-xl); padding: 1.8rem; box-shadow: var(--sombra);
+}
+.plan > :not(.orbitas) { position: relative; }
+.plan h2 { margin: 0; font-size: 1.2rem; }
+.plan-precio { margin: 0.2rem 0 0; display: flex; align-items: baseline; gap: 0.4rem; }
+.plan-precio strong { font-family: var(--fuente-titulos); font-size: 3rem; font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+.plan-precio span { color: var(--suave); }
+.plan-nota { margin: 0 0 0.8rem; color: var(--suave); font-size: 0.95rem; line-height: 1.45; }
+.plan button { margin-top: auto; }
+.plan-destacado { background: var(--noche); color: #fff; box-shadow: 0 22px 48px rgba(14, 27, 61, 0.3); }
+.plan-destacado h2 { color: #fff; }
+.plan-destacado .plan-precio span, .plan-destacado .plan-nota { color: rgba(255, 255, 255, 0.72); }
+.plan-ahorro { align-self: flex-start; margin: 0; padding: 0.25rem 0.7rem; border-radius: 999px; background: rgba(242, 165, 22, 0.16); color: var(--orbita); font-size: 0.82rem; font-weight: 700; }
+.planes-incluye { list-style: none; margin: 2.2rem auto 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem 1.5rem; text-align: left; max-width: 760px; }
+.planes-incluye li { position: relative; padding-left: 1.7rem; color: var(--texto); line-height: 1.4; }
+.planes-incluye li::before {
+  content: ''; position: absolute; left: 0; top: 0.15rem; width: 1.05rem; height: 1.05rem; border-radius: 50%;
+  background: var(--primario-suave) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232457d6' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E") no-repeat center / 70%;
+}
+.planes-legal { margin: 2rem auto 0; max-width: 60ch; color: var(--suave); font-size: 0.84rem; line-height: 1.5; }
+.logo-centro { height: 40px; align-self: center; }
+
+.aviso-suscripcion {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+  margin-bottom: 1.2rem; padding: 0.9rem 1rem 0.9rem 1.2rem;
+  border-radius: var(--radio); background: var(--bajo-suave); color: #5c3500;
+}
+.aviso-suscripcion p { margin: 0; font-size: 0.93rem; line-height: 1.45; flex: 1; min-width: 220px; }
+.aviso-suscripcion.suave { background: var(--primario-suave); color: var(--texto); }
+
+.bloqueado {
+  position: relative; overflow: hidden;
+  max-width: 620px; margin: 2rem auto; padding: 2.4rem 2rem;
+  border-radius: var(--radio-xl); background: var(--noche); color: #fff; text-align: center;
+}
+.bloqueado h2 { color: #fff; margin: 0 0 0.7rem; font-size: 1.7rem; }
+.bloqueado p { color: rgba(255, 255, 255, 0.75); line-height: 1.55; margin: 0 auto 1.6rem; max-width: 46ch; }
+
 /* =========================================================
    6. Tablet y celular
    ========================================================= */
@@ -587,6 +641,15 @@ code { background: #eaeef6; padding: 0.05rem 0.35rem; border-radius: 4px; font-s
   .eje-y { min-width: 2.8rem; }
   .tarjeta { padding: 1.05rem; }
   .linea-ranking strong { min-width: 4.8rem; }
+}
+
+@media (max-width: 720px) {
+  .planes-barra { padding: 1rem 1.1rem; }
+  .planes-opciones, .planes-incluye { grid-template-columns: 1fr; }
+  .plan-destacado { order: -1; }
+  .plan { padding: 1.5rem; }
+  .bloqueado { margin: 1rem 0; padding: 2rem 1.3rem; }
+  .usuario button[title='Mi suscripción'] { flex-basis: auto; margin: 0; }
 }
 
 @keyframes subir-hoja { from { transform: translateY(100%); } }
