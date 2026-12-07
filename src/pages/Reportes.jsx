@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import { imprimir } from '../components/Impresion.jsx'
+import { TicketVenta } from '../components/Tickets.jsx'
 import { obtenerProductos } from '../data/productos.js'
 import { obtenerVentas } from '../data/ventas.js'
 import { obtenerAbonos } from '../data/fiado.js'
@@ -328,9 +330,24 @@ function FilaVenta({ venta, abierta, alternar }) {
               </div>
             ))}
             <div className="linea-ticket sub">
-              <span>Pagó {dinero.format(venta.pago)}</span>
-              <span>Cambio {dinero.format(venta.cambio)}</span>
+              {venta.metodoPago === 'fiado' ? (
+                <span>Venta fiada</span>
+              ) : (
+                <>
+                  <span>Pagó {dinero.format(venta.pago)}</span>
+                  <span>Cambio {dinero.format(venta.cambio)}</span>
+                </>
+              )}
             </div>
+            <button
+              className="reimprimir"
+              onClick={(e) => {
+                e.stopPropagation()
+                imprimir(<TicketVenta venta={venta} reimpresion />)
+              }}
+            >
+              Reimprimir ticket
+            </button>
           </td>
         </tr>
       )}

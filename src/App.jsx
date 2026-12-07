@@ -9,6 +9,7 @@ import Reportes from './pages/Reportes.jsx'
 import Entradas from './pages/Entradas.jsx'
 import Fiado from './pages/Fiado.jsx'
 import Corte from './pages/Corte.jsx'
+import MiTienda from './pages/MiTienda.jsx'
 import Icono from './components/Icono.jsx'
 import Planes, { ConfirmandoPago, Bloqueado } from './pages/Planes.jsx'
 import { obtenerSuscripcion, estaActiva, abrirPortal } from './data/suscripcion.js'
@@ -32,6 +33,7 @@ export default function App() {
   const [suscripcion, setSuscripcion] = useState(null)
   const [verPlanes, setVerPlanes] = useState(false)
   const [confirmandoPago, setConfirmandoPago] = useState(false)
+  const [verMiTienda, setVerMiTienda] = useState(false)
 
   // Escuchar si el usuario entra o sale
   useEffect(() => {
@@ -207,6 +209,10 @@ export default function App() {
         </div>
         <nav className="nav-superior">{botonesNav}</nav>
         <div className="usuario">
+          <button onClick={() => setVerMiTienda(true)} title="Mi tienda">
+            <Icono nombre="tienda" tam={18} />
+            <span className="solo-escritorio">Mi tienda</span>
+          </button>
           {suscripcion?.tieneCliente && (
             <button onClick={administrarSuscripcion} title="Mi suscripción">
               <Icono nombre="tarjeta" tam={18} />
@@ -258,6 +264,18 @@ export default function App() {
       </main>
 
       <nav className="nav-inferior">{botonesNav}</nav>
+
+      {verMiTienda && (
+        <MiTienda
+          tienda={tienda}
+          alCerrar={() => setVerMiTienda(false)}
+          alGuardar={(t) => {
+            setTienda(t)
+            setTiendaActual(t)
+            setVerMiTienda(false)
+          }}
+        />
+      )}
     </div>
   )
 }

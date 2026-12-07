@@ -8,6 +8,8 @@ import {
   obtenerCortes,
 } from '../data/corte.js'
 import { nombreTienda } from '../data/sesion.js'
+import { imprimir } from '../components/Impresion.jsx'
+import { TicketCorte } from '../components/Tickets.jsx'
 
 const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })
 const redondear = (x) => Math.round(x * 100) / 100
@@ -505,7 +507,8 @@ function ComprobanteCorte({ corte, nuevo, alCerrar }) {
         )}
         <hr />
         <div className="centro unidad">Orbe Tienda</div>
-        <div className="botones">
+        <div className="botones-ticket">
+          <button onClick={() => imprimir(<TicketCorte corte={corte} />)}>Imprimir</button>
           <button className="primario" onClick={alCerrar} autoFocus>
             {nuevo ? 'Listo' : 'Cerrar'}
           </button>

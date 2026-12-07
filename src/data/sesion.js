@@ -13,3 +13,14 @@ export function tiendaId() {
 export function nombreTienda() {
   return tienda?.nombre ?? ''
 }
+
+// Datos que salen en el encabezado y pie del ticket impreso
+export function datosTienda() {
+  return {
+    nombre: tienda?.nombre ?? '',
+    direccion: tienda?.direccion ?? '',
+    telefono: tienda?.telefono ?? '',
+    mensaje: tienda?.mensaje_ticket ?? '¡Gracias por su compra!',
+    ancho: tienda?.ancho_ticket === 80 ? 80 : 58,
+  }
+}

@@ -362,6 +362,9 @@ code { background: #eaeef6; padding: 0.05rem 0.35rem; border-radius: 4px; font-s
 .ventana.ticket hr { border: none; border-top: 1.5px dashed #c3c9d6; width: 100%; margin: 0.25rem 0; }
 .linea-ticket { display: flex; justify-content: space-between; gap: 1rem; }
 .linea-ticket > div:last-child { white-space: nowrap; }
+.tabla tr.detalle button.reimprimir { margin-top: 0.6rem; padding: 0.4rem 0.8rem; font-size: 0.84rem; }
+.botones-ticket { display: grid; grid-template-columns: 1fr 1.4fr; gap: 0.5rem; margin-top: 0.3rem; }
+.botones-ticket button { justify-content: center; font-family: var(--fuente-texto); }
 .firma-ticket { font-size: 0.72rem; color: var(--suave); text-align: center; }
 
 /* Reportes */
@@ -442,7 +445,7 @@ code { background: #eaeef6; padding: 0.05rem 0.35rem; border-radius: 4px; font-s
 
 /* Suscripción: planes, avisos y modo consulta */
 .usuario { flex-wrap: wrap; }
-.usuario button[title='Mi suscripción'] { flex-basis: 100%; justify-content: flex-start; margin-bottom: 0.35rem; }
+.usuario button[title='Mi suscripción'], .usuario button[title='Mi tienda'] { flex-basis: 100%; justify-content: flex-start; gap: 0.5rem; margin-bottom: 0.35rem; }
 .correo-usuario { flex: 1; min-width: 0; }
 
 .planes { min-height: 100vh; background: var(--fondo); }
@@ -698,7 +701,7 @@ code { background: #eaeef6; padding: 0.05rem 0.35rem; border-radius: 4px; font-s
   .plan-destacado { order: -1; }
   .plan { padding: 1.5rem; }
   .bloqueado { margin: 1rem 0; padding: 2rem 1.3rem; }
-  .usuario button[title='Mi suscripción'] { flex-basis: auto; margin: 0; }
+  .usuario button[title='Mi suscripción'], .usuario button[title='Mi tienda'] { flex-basis: auto; margin: 0; }
 }
 
 @media (max-width: 720px) {
@@ -714,6 +717,41 @@ code { background: #eaeef6; padding: 0.05rem 0.35rem; border-radius: 4px; font-s
 }
 
 @keyframes subir-hoja { from { transform: translateY(100%); } }
+
+/* =========================================================
+   7. Impresión de tickets (rollo térmico de 58 u 80 mm)
+   El ancho exacto lo pone components/Impresion.jsx al imprimir.
+   ========================================================= */
+#zona-impresion { display: none; }
+@media print {
+  html, body { background: #fff !important; }
+  body > :not(#zona-impresion) { display: none !important; }
+  #zona-impresion { display: block; margin: 0 auto; padding: 2mm 0 8mm; }
+}
+.tk { font-family: 'Courier New', Consolas, monospace; font-size: 11px; line-height: 1.3; color: #000; }
+.tk-centro { text-align: center; }
+.tk-tienda { font-size: 14px; font-weight: 700; }
+.tk-titulo { font-weight: 700; margin-top: 1mm; }
+.tk-linea { display: flex; justify-content: space-between; gap: 2mm; }
+.tk-linea span:first-child { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
+.tk-linea span:last-child { flex: 0 0 auto; white-space: nowrap; text-align: right; }
+.tk-fuerte { font-weight: 700; }
+.tk-linea.tk-fuerte { font-size: 12px; }
+.tk-corte { border-top: 1px dashed #000; margin: 1.5mm 0; }
+.tk-partida { margin-bottom: 0.8mm; }
+.tk-partida .tk-linea { padding-left: 2mm; }
+.tk-mensaje { margin-top: 1mm; }
+.tk-firma { font-size: 9px; margin-top: 2mm; }
+.tk-resultado { font-size: 13px; margin: 1mm 0; }
+.tk-firma-linea { width: 70%; margin: 10mm auto 0; padding-top: 0.5mm; border-top: 1px solid #000; text-align: center; }
+
+/* Mi tienda (datos del ticket) */
+.ventana .campo { display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.88rem; font-weight: 600; }
+.vista-ticket { background: #f5f7fc; border-radius: var(--radio); padding: 1rem; display: flex; justify-content: center; }
+.vista-ticket .tk { width: 54mm; background: #fff; padding: 3mm; box-shadow: var(--sombra); }
+.vista-ticket.ancho-80 .tk { width: 78mm; }
+.ayuda-impresion { font-size: 0.84rem; color: var(--suave); background: var(--primario-suave); border-radius: var(--radio-chico); padding: 0.75rem 0.9rem; line-height: 1.5; }
+.ayuda-impresion strong { color: var(--texto); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

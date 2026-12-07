@@ -8,6 +8,8 @@ import {
   enlaceWhatsApp,
 } from '../data/fiado.js'
 import { nombreTienda } from '../data/sesion.js'
+import { imprimir } from '../components/Impresion.jsx'
+import { EstadoCuenta } from '../components/Tickets.jsx'
 
 const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })
 const redondear = (n) => Math.round(n * 100) / 100
@@ -310,6 +312,9 @@ export default function Fiado() {
                     Recordatorio por WhatsApp
                   </a>
                 )}
+                <button onClick={() => imprimir(<EstadoCuenta cliente={abierto} movimientos={movimientos} />)}>
+                  Imprimir estado de cuenta
+                </button>
               </div>
             )}
             {!abono && errorAbono && <p className="error">{errorAbono}</p>}

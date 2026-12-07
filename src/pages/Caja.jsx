@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { obtenerProductos } from '../data/productos.js'
 import { registrarVenta } from '../data/ventas.js'
 import { nombreTienda } from '../data/sesion.js'
+import { imprimir } from '../components/Impresion.jsx'
+import { TicketVenta } from '../components/Tickets.jsx'
 import { obtenerClientes, guardarCliente } from '../data/fiado.js'
 
 const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })
@@ -655,9 +657,18 @@ export default function Caja() {
             <hr />
             <div className="centro sub">¡Gracias por su compra!</div>
             <div className="firma-ticket">Orbe Tienda</div>
-            <button className="primario grande" autoFocus onClick={nuevaVenta}>
-              Nueva venta
-            </button>
+            <div className="botones-ticket">
+              <button
+                onClick={() =>
+                  imprimir(<TicketVenta venta={ticket} clienteNombre={ticket.clienteNombre} saldoNuevo={ticket.saldoNuevo} />)
+                }
+              >
+                Imprimir ticket
+              </button>
+              <button className="primario grande" autoFocus onClick={nuevaVenta}>
+                Nueva venta
+              </button>
+            </div>
           </div>
         </div>
       )}
