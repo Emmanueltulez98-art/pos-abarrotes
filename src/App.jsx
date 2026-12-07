@@ -8,6 +8,7 @@ import Caja from './pages/Caja.jsx'
 import Reportes from './pages/Reportes.jsx'
 import Entradas from './pages/Entradas.jsx'
 import Fiado from './pages/Fiado.jsx'
+import Corte from './pages/Corte.jsx'
 import Icono from './components/Icono.jsx'
 import Planes, { ConfirmandoPago, Bloqueado } from './pages/Planes.jsx'
 import { obtenerSuscripcion, estaActiva, abrirPortal } from './data/suscripcion.js'
@@ -17,6 +18,7 @@ const SECCIONES = [
   { id: 'productos', nombre: 'Productos' },
   { id: 'entradas', nombre: 'Entradas' },
   { id: 'fiado', nombre: 'Fiado' },
+  { id: 'corte', nombre: 'Corte' },
   { id: 'reportes', nombre: 'Reportes' },
 ] // el id también es el nombre del ícono
 
@@ -251,6 +253,7 @@ export default function App() {
         {seccion === 'productos' && <Productos soloConsulta={soloConsulta} />}
         {seccion === 'entradas' && (soloConsulta ? <Bloqueado seccion="entradas" alRenovar={renovar} /> : <Entradas />)}
         {seccion === 'fiado' && <Fiado />}
+        {seccion === 'corte' && <Corte soloConsulta={soloConsulta} />}
         {seccion === 'reportes' && <Reportes soloConsulta={soloConsulta} />}
       </main>
 

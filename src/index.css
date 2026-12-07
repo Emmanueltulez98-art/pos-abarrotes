@@ -494,10 +494,59 @@ code { background: #eaeef6; padding: 0.05rem 0.35rem; border-radius: 4px; font-s
 .bloqueado h2 { color: #fff; margin: 0 0 0.7rem; font-size: 1.7rem; }
 .bloqueado p { color: rgba(255, 255, 255, 0.75); line-height: 1.55; margin: 0 auto 1.6rem; max-width: 46ch; }
 
+/* Corte de caja */
+.acciones-encabezado { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.corte-resumen { display: grid; grid-template-columns: 0.9fr 1.1fr 1.1fr; gap: 1.1rem; align-items: start; margin-bottom: 1.6rem; }
+.corte-resumen .tarjeta { margin-bottom: 0; }
+.corte-esperado {
+  position: relative; overflow: hidden;
+  display: flex; flex-direction: column; gap: 0.35rem;
+  background: var(--noche); color: #fff;
+}
+.corte-esperado span { color: rgba(255, 255, 255, 0.7); font-size: 0.9rem; }
+.corte-esperado strong { font-family: var(--fuente-titulos); font-size: 2.4rem; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.corte-esperado small { color: rgba(255, 255, 255, 0.6); font-size: 0.8rem; }
+.desglose { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.desglose li { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 0.45rem 0; font-size: 0.92rem; }
+.desglose li small { color: var(--suave); font-weight: 400; }
+.desglose strong { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+.desglose .desglose-total { border-top: 2px solid var(--texto); margin-top: 0.3rem; padding-top: 0.65rem; font-weight: 700; }
+.desglose .desglose-total strong { font-size: 1.1rem; font-weight: 800; }
+.desglose .desglose-nota { color: var(--suave); font-size: 0.84rem; }
+.ventana.ticket .desglose li { padding: 0.15rem 0; font-size: 0.84rem; }
+.ventana.ticket .desglose .desglose-total { border-top-width: 1.5px; }
+.mov-derecha { display: flex; flex-direction: column; align-items: flex-end; gap: 0.15rem; }
+.mov-derecha strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mov-derecha button.enlace { font-size: 0.8rem; color: var(--suave); font-weight: 500; }
+.titulo-seccion { font-size: 1.25rem; margin: 0 0 0.9rem; }
+
+.ventana.ancha { max-width: 760px; }
+.conteo { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.conteo fieldset { border: 1px solid var(--borde); border-radius: var(--radio); padding: 0.6rem 1rem 0.8rem; margin: 0; min-width: 0; }
+.conteo legend { padding: 0 0.4rem; font-family: var(--fuente-titulos); font-weight: 700; font-size: 0.95rem; }
+.ventana label.fila-conteo { display: grid; grid-template-columns: 3.6rem 1rem 1fr 5.8rem; align-items: center; gap: 0.4rem; flex-direction: row; font-weight: 500; padding: 0.22rem 0; }
+.fila-conteo .denominacion { font-weight: 700; font-variant-numeric: tabular-nums; }
+.fila-conteo .por { color: var(--suave); text-align: center; }
+.fila-conteo input { text-align: center; padding: 0.45rem 0.4rem; font-variant-numeric: tabular-nums; }
+.fila-conteo .subtotal { text-align: right; color: var(--suave); font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+.cuadre { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; background: var(--noche); color: #fff; border-radius: var(--radio); padding: 1rem 1.2rem; }
+.cuadre div { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.cuadre span { color: rgba(255, 255, 255, 0.65); font-size: 0.82rem; }
+.cuadre strong { font-family: var(--fuente-titulos); font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.cuadre .resultado.ok { color: #7fdca3; }
+.cuadre .resultado.bajo { color: #ffc861; }
+.cuadre .resultado.agotado { color: #ff8a80; }
+.ventana .dos-columnas label small { font-weight: 400; }
+.resultado.ok { color: var(--ok); }
+.resultado.bajo { color: var(--bajo); }
+.resultado.agotado { color: var(--peligro); }
+
 /* =========================================================
    6. Tablet y celular
    ========================================================= */
 @media (max-width: 1100px) {
+  .corte-resumen { grid-template-columns: 1fr 1fr; }
+  .corte-resumen .corte-esperado { grid-column: 1 / -1; }
   .caja { grid-template-columns: 1fr 300px; }
   .kpis.kpis-fiado { grid-template-columns: 1fr 1fr; }
   .kpis.kpis-fiado .kpi.destacado { grid-column: 1 / -1; }
@@ -538,7 +587,7 @@ code { background: #eaeef6; padding: 0.05rem 0.35rem; border-radius: 4px; font-s
 
   .nav-inferior {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(6, 1fr);
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
     height: calc(var(--alto-nav) + env(safe-area-inset-bottom));
     padding: 0.35rem 0.5rem env(safe-area-inset-bottom);
@@ -550,7 +599,7 @@ code { background: #eaeef6; padding: 0.05rem 0.35rem; border-radius: 4px; font-s
     color: rgba(255, 255, 255, 0.6); font-size: 0.72rem; font-weight: 500; padding: 0.3rem 0;
   }
   .nav-inferior button:hover:not(:disabled) { background: none; }
-  .nav-inferior button .icono { padding: 0.3rem 0.85rem; box-sizing: content-box; border-radius: 999px; transition: background 0.15s; }
+  .nav-inferior button .icono { padding: 0.3rem 0.7rem; box-sizing: content-box; border-radius: 999px; transition: background 0.15s; }
   .nav-inferior button.activo { color: #fff; font-weight: 600; }
   .nav-inferior button.activo .icono { background: var(--primario); }
 
@@ -650,6 +699,18 @@ code { background: #eaeef6; padding: 0.05rem 0.35rem; border-radius: 4px; font-s
   .plan { padding: 1.5rem; }
   .bloqueado { margin: 1rem 0; padding: 2rem 1.3rem; }
   .usuario button[title='Mi suscripción'] { flex-basis: auto; margin: 0; }
+}
+
+@media (max-width: 720px) {
+  .corte-resumen { grid-template-columns: 1fr; }
+  .acciones-encabezado { width: 100%; flex-direction: column-reverse; }
+  .acciones-encabezado button { width: 100%; }
+  .corte-esperado strong { font-size: 2rem; }
+  .conteo { grid-template-columns: 1fr; }
+  .cuadre { padding: 0.9rem 1rem; position: sticky; bottom: 0; z-index: 1; box-shadow: 0 -10px 24px rgba(14, 27, 61, 0.18); }
+  .cuadre strong { font-size: 1.05rem; }
+  .ventana label.fila-conteo { grid-template-columns: 3.4rem 0.8rem 1fr 5.4rem; }
+  .nav-inferior button { font-size: 0.66rem; }
 }
 
 @keyframes subir-hoja { from { transform: translateY(100%); } }
