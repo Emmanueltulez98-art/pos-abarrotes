@@ -18,6 +18,7 @@ export async function obtenerAcceso() {
     nombre: data.nombre || '',
     invitaciones: data.invitaciones || [],
     quitado: !!data.quitado,
+    excedida: !!data.excedida,
   }
 }
 

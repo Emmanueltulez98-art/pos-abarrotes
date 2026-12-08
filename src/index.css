@@ -472,6 +472,13 @@ code { background: #eaeef6; padding: 0.05rem 0.35rem; border-radius: 4px; font-s
 .plan-destacado h2 { color: #fff; }
 .plan-destacado .plan-precio span, .plan-destacado .plan-nota { color: rgba(255, 255, 255, 0.72); }
 .plan-ahorro { align-self: flex-start; margin: 0; padding: 0.25rem 0.7rem; border-radius: 999px; background: rgba(242, 165, 22, 0.16); color: var(--orbita); font-size: 0.82rem; font-weight: 700; }
+.periodo-planes { max-width: 360px; margin: 0 auto 1.6rem; }
+.periodo-planes button { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; }
+.periodo-planes .plan-ahorro { font-size: 0.72rem; padding: 0.1rem 0.5rem; white-space: nowrap; align-self: center; }
+.plan-cajas { margin: 0; font-size: 0.95rem; color: var(--suave); }
+.plan-cajas strong { color: var(--primario); }
+.plan-destacado .plan-cajas { color: rgba(255, 255, 255, 0.75); }
+.plan-destacado .plan-cajas strong { color: var(--orbita); }
 .planes-incluye { list-style: none; margin: 2.2rem auto 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem 1.5rem; text-align: left; max-width: 760px; }
 .planes-incluye li { position: relative; padding-left: 1.7rem; color: var(--texto); line-height: 1.4; }
 .planes-incluye li::before {
@@ -562,6 +569,12 @@ a.boton.dorado:hover { background: var(--orbita-hover); }
 .lista-usuarios .mov-derecha { flex-direction: row; align-items: center; gap: 0.75rem; flex-wrap: wrap; justify-content: flex-end; }
 .lista-usuarios .estado:not(.ok):not(.bajo) { background: var(--primario-suave); color: var(--primario); }
 .lista-usuarios .texto-peligro { color: var(--peligro); }
+.cajas-plan { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 0.85rem 1rem; border-radius: var(--radio); background: var(--primario-suave); }
+.cajas-plan > div { display: flex; flex-direction: column; }
+.cajas-plan strong { font-family: var(--fuente-titulos); font-size: 1.1rem; }
+.cajas-plan span { color: var(--suave); font-size: 0.85rem; }
+.cajas-plan.excedida { background: var(--peligro-suave); }
+.cajas-plan.excedida strong { color: var(--peligro); }
 .aviso-invitacion { display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem; border-radius: var(--radio); background: var(--ok-suave); }
 .aviso-invitacion p { margin: 0; font-size: 0.92rem; }
 .form-invitar { display: flex; flex-direction: column; gap: 0.85rem; padding-top: 0.25rem; border-top: 1px solid var(--borde); }

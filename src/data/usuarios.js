@@ -66,3 +66,14 @@ export function enlaceInvitacion({ nombre, correo }, tienda) {
     `4. Entra y acepta la invitación`
   return `https://wa.me/?text=${encodeURIComponent(texto)}`
 }
+
+// Cajas que usa la tienda (dueño + cajeros) y cuántas permite su plan
+export async function infoCajas() {
+  const t = tiendaId()
+  const [u, l] = await Promise.all([
+    supabase.rpc('cajas_usadas', { t }),
+    supabase.rpc('limite_cajas', { t }),
+  ])
+  if (u.error || l.error) return null // falta correr 08_planes.sql
+  return { usadas: u.data, limite: l.data }
+}

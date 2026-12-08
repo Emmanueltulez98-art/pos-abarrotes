@@ -33,7 +33,8 @@ export default function App() {
   const [seccion, setSeccion] = useState('caja')
   const [recuperando, setRecuperando] = useState(false) // true al abrir el enlace de recuperación
   const [suscripcion, setSuscripcion] = useState(null)
-  const [verPlanes, setVerPlanes] = useState(false)
+  const [verPlanes, setVerPlanes] = useState(false) // false, true (renovar) o 'cambio' (cambiar de plan)
+  const [excedida, setExcedida] = useState(false) // cajero de una tienda con más cajas de las de su plan
   const [confirmandoPago, setConfirmandoPago] = useState(false)
   const [verMiTienda, setVerMiTienda] = useState(false)
   const [verUsuarios, setVerUsuarios] = useState(false)
@@ -78,6 +79,7 @@ export default function App() {
       setTiendaActual(a.tienda)
       setRol(a.rol)
       setNombreUsuario(a.nombre)
+      setExcedida(a.rol === 'cajero' && a.excedida)
       setSeccion('caja')
       await cargarSuscripcion()
       setEstado('listo')
@@ -124,6 +126,20 @@ export default function App() {
     setSuscripcion(s)
     setVerPlanes(false)
     return s
+  }
+
+  // Después de cambiar de plan, espera a que Stripe avise el cambio (unos segundos)
+  async function alCambiarPlan(nivel) {
+    setConfirmandoPago(true)
+    let s = suscripcion
+    for (let i = 0; i < 15; i++) {
+      await new Promise((r) => setTimeout(r, 2000))
+      s = await obtenerSuscripcion().catch(() => s)
+      if (s?.nivel === nivel) break
+    }
+    setSuscripcion(s)
+    setConfirmandoPago(false)
+    setVerPlanes(false)
   }
 
   async function administrarSuscripcion() {
@@ -206,6 +222,34 @@ export default function App() {
   const activa = estaActiva(suscripcion)
   const soloConsulta = !activa
   const esDueno = rol === 'dueno'
+  if (excedida) {
+    return (
+      <div className="acceso">
+        <div className="ventana">
+          <h2>{tienda?.nombre}</h2>
+          <p className="sub">
+            La tienda tiene más cajeros de los que incluye su plan, así que por ahora los cajeros no pueden entrar. Avísale
+            al dueño: puede quitar usuarios o cambiar al plan Plus.
+          </p>
+          <button
+            className="primario"
+            onClick={() => {
+              setEstado('cargando')
+              cargarAcceso().catch((e) => {
+                setError(e.message)
+                setEstado('error')
+              })
+            }}
+          >
+            Volver a intentar
+          </button>
+          <button className="enlace centro" onClick={salir}>
+            Salir
+          </button>
+        </div>
+      </div>
+    )
+  }
   // El cajero no paga: si la tienda nunca ha tenido suscripción, solo ve un aviso
   if (!activa && !suscripcion?.yaPago && !esDueno) {
     return (
@@ -224,9 +268,18 @@ export default function App() {
   }
   if (verPlanes) {
     return (
-      <Planes nombreTienda={tienda?.nombre} vencida={soloConsulta} alSalir={salir} alCerrar={() => setVerPlanes(false)} />
+      <Planes
+        nombreTienda={tienda?.nombre}
+        vencida={soloConsulta}
+        actual={verPlanes === 'cambio' ? { nivel: suscripcion?.nivel, plan: suscripcion?.plan } : null}
+        alSalir={salir}
+        alCerrar={() => setVerPlanes(false)}
+        alCambiado={alCambiarPlan}
+      />
     )
   }
+  // Solo una suscripción pagada y vigente se puede cambiar de plan (la cortesía ya es Plus)
+  const puedeCambiarPlan = activa && suscripcion?.tieneCliente && suscripcion?.plan !== 'cortesia' && !!suscripcion?.yaPago
   const renovar = () => (suscripcion?.tieneCliente && suscripcion.estado !== 'canceled' ? administrarSuscripcion() : setVerPlanes(true))
   const finPeriodo = suscripcion?.periodoFin
     ? new Date(suscripcion.periodoFin).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -349,7 +402,20 @@ export default function App() {
       )}
 
       {verUsuarios && (
-        <Usuarios correoDueno={sesion?.user?.email} soloConsulta={soloConsulta} alCerrar={() => setVerUsuarios(false)} />
+        <Usuarios
+          correoDueno={sesion?.user?.email}
+          soloConsulta={soloConsulta}
+          nivel={suscripcion?.nivel || 'basico'}
+          alCambiarPlan={
+            puedeCambiarPlan
+              ? () => {
+                  setVerUsuarios(false)
+                  setVerPlanes('cambio')
+                }
+              : null
+          }
+          alCerrar={() => setVerUsuarios(false)}
+        />
       )}
     </div>
   )

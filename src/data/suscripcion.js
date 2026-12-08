@@ -2,7 +2,11 @@
 import { supabase } from '../lib/supabase.js'
 import { tiendaId } from './sesion.js'
 
-export const PRECIOS = { mensual: 149, anual: 1490 }
+// Precios por plan. Cada usuario que entra a la tienda ocupa una caja (el dueño cuenta como 1).
+export const PLANES = {
+  basico: { nombre: 'Básico', cajas: 2, mensual: 149, anual: 1490 },
+  plus: { nombre: 'Plus', cajas: 5, mensual: 249, anual: 2499 },
+}
 
 export async function obtenerSuscripcion() {
   const { data, error } = await supabase.from('suscripciones').select('*').eq('tienda_id', tiendaId()).maybeSingle()
@@ -11,6 +15,7 @@ export async function obtenerSuscripcion() {
   return {
     estado: data.estado,
     plan: data.plan,
+    nivel: data.nivel === 'plus' ? 'plus' : 'basico',
     periodoFin: data.periodo_fin,
     cancelarAlFinal: data.cancelar_al_final,
     tieneCliente: !!data.stripe_customer_id,
@@ -42,10 +47,13 @@ async function invocar(nombre, cuerpo) {
   return data
 }
 
-// Abre la página de pago de Stripe
-export async function irAPagar(plan) {
-  const { url } = await invocar('crear-checkout', { plan, regreso: window.location.origin })
-  window.location.assign(url)
+// Abre la página de pago de Stripe. Si ya tiene suscripción, Stripe solo cambia el plan
+// y regresa { cambiado: true } (sin salir de la app).
+export async function irAPagar(plan, nivel = 'basico') {
+  const r = await invocar('crear-checkout', { plan, nivel, regreso: window.location.origin })
+  if (r.cambiado) return { cambiado: true }
+  window.location.assign(r.url)
+  return { cambiado: false }
 }
 
 // Abre el portal de Stripe para cambiar tarjeta, plan o cancelar

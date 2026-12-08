@@ -3,7 +3,8 @@
 // y aquí se actualiza la tabla "suscripciones".
 // IMPORTANTE: en Supabase, desactiva "Enforce JWT verification" para esta función
 // (Stripe no inicia sesión; la seguridad la da la firma STRIPE_WEBHOOK_SECRET).
-// Secretos que usa: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET
+// Secretos que usa: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET,
+//   STRIPE_PRICE_PLUS_MENSUAL y STRIPE_PRICE_PLUS_ANUAL (para saber si el plan es Plus)
 import Stripe from 'npm:stripe@17.7.0'
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1'
 
@@ -63,6 +64,8 @@ async function sincronizar(admin: SupabaseClient, suscripcionId: string) {
   const item = sub.items.data[0] as Stripe.SubscriptionItem & { current_period_end?: number }
   const fin = (sub as Stripe.Subscription & { current_period_end?: number }).current_period_end ?? item?.current_period_end
   const plan = item?.price?.recurring?.interval === 'year' ? 'anual' : 'mensual'
+  const preciosPlus = [Deno.env.get('STRIPE_PRICE_PLUS_MENSUAL'), Deno.env.get('STRIPE_PRICE_PLUS_ANUAL')].filter(Boolean)
+  const nivel = item?.price?.id && preciosPlus.includes(item.price.id) ? 'plus' : 'basico'
 
   const { error } = await admin.from('suscripciones').upsert(
     {
@@ -71,6 +74,7 @@ async function sincronizar(admin: SupabaseClient, suscripcionId: string) {
       stripe_subscription_id: sub.id,
       estado: sub.status,
       plan,
+      nivel,
       periodo_fin: fin ? new Date(fin * 1000).toISOString() : null,
       cancelar_al_final: sub.cancel_at_period_end,
       actualizado: new Date().toISOString(),

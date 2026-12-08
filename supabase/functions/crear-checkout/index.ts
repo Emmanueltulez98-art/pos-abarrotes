@@ -1,7 +1,10 @@
 // Orbe · crear-checkout
 // Abre la página de pago de Stripe para suscribir la tienda del usuario que inició sesión.
+// Si la tienda ya tiene una suscripción vigente, en lugar de eso le cambia el plan
+// (Básico <-> Plus, mensual <-> anual) y cobra o abona la diferencia proporcional.
 // Secretos que usa (Supabase > Edge Functions > Secrets):
-//   STRIPE_SECRET_KEY, STRIPE_PRICE_MENSUAL, STRIPE_PRICE_ANUAL, APP_URLS (opcional)
+//   STRIPE_SECRET_KEY, STRIPE_PRICE_MENSUAL, STRIPE_PRICE_ANUAL,
+//   STRIPE_PRICE_PLUS_MENSUAL, STRIPE_PRICE_PLUS_ANUAL, APP_URLS (opcional)
 import Stripe from 'npm:stripe@17.7.0'
 import { createClient } from 'npm:@supabase/supabase-js@2.49.1'
 
@@ -61,9 +64,10 @@ Deno.serve(async (req) => {
     const { data: { user }, error: errorUsuario } = await usuario.auth.getUser()
     if (errorUsuario || !user) return responder({ error: 'Tu sesión expiró. Vuelve a entrar.' }, 401)
 
-    const { plan, regreso } = await req.json().catch(() => ({}))
-    const precio = plan === 'anual' ? Deno.env.get('STRIPE_PRICE_ANUAL') : Deno.env.get('STRIPE_PRICE_MENSUAL')
-    if (!precio) return responder({ error: 'Falta configurar los precios de Stripe en Supabase.' }, 500)
+    const { plan, nivel, regreso } = await req.json().catch(() => ({}))
+    const nombrePrecio = `STRIPE_PRICE${nivel === 'plus' ? '_PLUS' : ''}_${plan === 'anual' ? 'ANUAL' : 'MENSUAL'}`
+    const precio = Deno.env.get(nombrePrecio)
+    if (!precio) return responder({ error: `Falta configurar ${nombrePrecio} en los secretos de Supabase.` }, 500)
 
     // La tienda del usuario (las reglas de seguridad solo le dejan ver la suya)
     const { data: tienda } = await usuario.from('tiendas').select('id, nombre').order('creado').limit(1).maybeSingle()
@@ -72,9 +76,28 @@ Deno.serve(async (req) => {
     const admin = createClient(url, llaveServicio())
     const { data: sus } = await admin
       .from('suscripciones')
-      .select('stripe_customer_id')
+      .select('stripe_customer_id, stripe_subscription_id, estado')
       .eq('tienda_id', tienda.id)
       .maybeSingle()
+
+    // Ya paga: cambiar el precio de la suscripción que tiene
+    if (sus?.stripe_subscription_id && ['active', 'trialing', 'past_due'].includes(sus.estado)) {
+      const actual = await stripe.subscriptions.retrieve(sus.stripe_subscription_id)
+      if (['active', 'trialing', 'past_due'].includes(actual.status)) {
+        const item = actual.items.data[0]
+        if (item.price.id === precio) return responder({ error: 'Ya tienes ese plan.' }, 400)
+        const cambio = await stripe.subscriptions.update(actual.id, {
+          items: [{ id: item.id, price: precio }],
+          // Cobra (o abona) la diferencia ahora. Si el cobro no pasa, el plan no cambia.
+          proration_behavior: 'always_invoice',
+          payment_behavior: 'pending_if_incomplete',
+        })
+        if (cambio.pending_update) {
+          return responder({ error: 'No se pudo cobrar la diferencia con tu tarjeta. Revísala en "Mi suscripción" y vuelve a intentar.' }, 402)
+        }
+        return responder({ cambiado: true })
+      }
+    }
 
     let cliente = sus?.stripe_customer_id as string | undefined
     if (!cliente) {

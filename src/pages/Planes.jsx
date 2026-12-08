@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { PRECIOS, irAPagar } from '../data/suscripcion.js'
+import { PLANES, irAPagar } from '../data/suscripcion.js'
+import { infoCajas } from '../data/usuarios.js'
 
 const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 })
 
@@ -7,25 +8,84 @@ const INCLUYE = [
   'Caja con lector de código de barras y venta a granel',
   'Inventario, entradas de mercancía y alertas por surtir',
   'Fiado con abonos y recordatorios por WhatsApp',
-  'Reportes de ventas, productos y categorías',
+  'Corte de caja, tickets impresos y reportes de ventas',
   'Funciona en computadora y celular, con tus datos en la nube',
 ]
 
-// Pantalla de planes: aparece antes de entrar a la app (o al renovar)
-export default function Planes({ nombreTienda, vencida = false, alSalir, alCerrar }) {
+// Pantalla de planes: aparece antes de entrar a la app, al renovar o al cambiar de plan.
+// "actual" = { nivel, plan } de la suscripción vigente (solo al cambiar de plan).
+export default function Planes({ nombreTienda, vencida = false, actual = null, alSalir, alCerrar, alCambiado }) {
+  const [periodo, setPeriodo] = useState(actual?.plan === 'anual' ? 'anual' : 'mensual')
   const [abriendo, setAbriendo] = useState(null)
   const [error, setError] = useState('')
-  const ahorro = PRECIOS.mensual * 12 - PRECIOS.anual
+  const cambiando = Boolean(actual)
 
-  async function elegir(plan) {
+  async function elegir(nivel) {
     setError('')
-    setAbriendo(plan)
+    if (cambiando) {
+      const sube = nivel === 'plus' && actual.nivel !== 'plus'
+      if (nivel === 'basico' && actual.nivel === 'plus') {
+        const info = await infoCajas().catch(() => null)
+        if (info && info.usadas > PLANES.basico.cajas) {
+          const ok = window.confirm(
+            `Hoy usas ${info.usadas} cajas y el plan Básico incluye ${PLANES.basico.cajas}. ` +
+              'Tus cajeros no podrán entrar hasta que quites a los que sobran en "Usuarios". ¿Cambiar de todos modos?',
+          )
+          if (!ok) return
+        }
+      }
+      const aviso = sube
+        ? 'Se cobra hoy en tu tarjeta la diferencia proporcional por los días que faltan de tu periodo. ¿Continuar?'
+        : 'La diferencia que ya pagaste queda a tu favor para tus siguientes cobros. ¿Continuar?'
+      if (!window.confirm(aviso)) return
+    }
+    setAbriendo(nivel)
     try {
-      await irAPagar(plan)
+      const r = await irAPagar(periodo, nivel)
+      if (r.cambiado) alCambiado?.(nivel)
     } catch (e) {
-      setError(`No se pudo abrir el pago: ${e.message}`)
+      setError(`No se pudo ${cambiando ? 'cambiar el plan' : 'abrir el pago'}: ${e.message}`)
       setAbriendo(null)
     }
+  }
+
+  const tarjeta = (nivel, destacado) => {
+    const p = PLANES[nivel]
+    const precio = p[periodo]
+    const esActual = cambiando && actual.nivel === nivel && actual.plan === periodo
+    const ahorro = p.mensual * 12 - p.anual
+    return (
+      <article className={`plan${destacado ? ' plan-destacado' : ''}`} key={nivel}>
+        {destacado && <span className="orbitas" aria-hidden="true" />}
+        <h2>{p.nombre}</h2>
+        <p className="plan-cajas">
+          <strong>{p.cajas} cajas</strong> · tú y {p.cajas - 1} {p.cajas - 1 === 1 ? 'cajero' : 'cajeros'}
+        </p>
+        <p className="plan-precio">
+          <strong>{dinero.format(precio)}</strong> <span>{periodo === 'anual' ? 'al año' : 'al mes'}</span>
+        </p>
+        <p className="plan-nota">
+          {periodo === 'anual'
+            ? `Equivale a ${dinero.format(Math.round(precio / 12))} al mes. Ahorras ${dinero.format(ahorro)} al año.`
+            : 'Pagas mes a mes y cancelas cuando quieras.'}
+        </p>
+        <button
+          className={destacado ? 'dorado grande' : 'primario grande'}
+          disabled={!!abriendo || esActual}
+          onClick={() => elegir(nivel)}
+        >
+          {esActual
+            ? 'Tu plan actual'
+            : abriendo === nivel
+              ? cambiando
+                ? 'Cambiando…'
+                : 'Abriendo pago…'
+              : cambiando
+                ? `Cambiar a ${p.nombre}`
+                : `Elegir ${p.nombre}`}
+        </button>
+      </article>
+    )
   }
 
   return (
@@ -43,37 +103,27 @@ export default function Planes({ nombreTienda, vencida = false, alSalir, alCerra
       </header>
 
       <main className="planes-contenido">
-        <h1>{vencida ? 'Renueva tu suscripción' : 'Elige tu plan'}</h1>
+        <h1>{cambiando ? 'Cambia tu plan' : vencida ? 'Renueva tu suscripción' : 'Elige tu plan'}</h1>
         <p className="planes-intro">
-          {vencida
-            ? `${nombreTienda} está en modo consulta. Renueva para volver a vender; tu información sigue intacta.`
-            : `Activa Orbe Tienda para ${nombreTienda}. Todo incluido, sin costos escondidos.`}
+          {cambiando
+            ? 'Los dos planes traen todo. La diferencia es cuántas personas pueden usar la caja al mismo tiempo, cada una con su cuenta.'
+            : vencida
+              ? `${nombreTienda} está en modo consulta. Renueva para volver a vender; tu información sigue intacta.`
+              : `Activa Orbe Tienda para ${nombreTienda}. Todo incluido; eliges cuántas cajas necesitas.`}
         </p>
 
-        <div className="planes-opciones">
-          <article className="plan">
-            <h2>Mensual</h2>
-            <p className="plan-precio">
-              <strong>{dinero.format(PRECIOS.mensual)}</strong> <span>al mes</span>
-            </p>
-            <p className="plan-nota">Pagas mes a mes y cancelas cuando quieras.</p>
-            <button className="primario grande" disabled={!!abriendo} onClick={() => elegir('mensual')}>
-              {abriendo === 'mensual' ? 'Abriendo pago…' : 'Suscribirme mensual'}
-            </button>
-          </article>
+        <div className="pestanas periodo-planes" role="tablist">
+          <button type="button" className={periodo === 'mensual' ? 'activo' : ''} onClick={() => setPeriodo('mensual')}>
+            Mensual
+          </button>
+          <button type="button" className={periodo === 'anual' ? 'activo' : ''} onClick={() => setPeriodo('anual')}>
+            Anual <span className="plan-ahorro">2 meses gratis</span>
+          </button>
+        </div>
 
-          <article className="plan plan-destacado">
-            <span className="orbitas" aria-hidden="true" />
-            <p className="plan-ahorro">Ahorras {dinero.format(ahorro)} al año</p>
-            <h2>Anual</h2>
-            <p className="plan-precio">
-              <strong>{dinero.format(PRECIOS.anual)}</strong> <span>al año</span>
-            </p>
-            <p className="plan-nota">Equivale a {dinero.format(PRECIOS.anual / 12)} al mes: dos meses gratis.</p>
-            <button className="dorado grande" disabled={!!abriendo} onClick={() => elegir('anual')}>
-              {abriendo === 'anual' ? 'Abriendo pago…' : 'Suscribirme anual'}
-            </button>
-          </article>
+        <div className="planes-opciones">
+          {tarjeta('basico', false)}
+          {tarjeta('plus', true)}
         </div>
 
         {error && <p className="error centro">{error}</p>}
@@ -85,8 +135,9 @@ export default function Planes({ nombreTienda, vencida = false, alSalir, alCerra
         </ul>
 
         <p className="planes-legal">
-          Precios en pesos mexicanos. El pago se hace en la página segura de Stripe: tu app nunca ve los datos de tu
-          tarjeta. Puedes cambiar de plan o cancelar desde "Mi suscripción".
+          Precios en pesos mexicanos. Cada persona que usa la caja ocupa una caja, contándote a ti. El pago se hace en la
+          página segura de Stripe: tu app nunca ve los datos de tu tarjeta. Puedes cambiar de plan o cancelar cuando
+          quieras.
         </p>
       </main>
     </div>

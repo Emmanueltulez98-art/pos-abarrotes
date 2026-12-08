@@ -5,14 +5,17 @@ import {
   cancelarInvitacion,
   quitarUsuario,
   enlaceInvitacion,
+  infoCajas,
 } from '../data/usuarios.js'
 import { nombreTienda } from '../data/sesion.js'
+import { PLANES } from '../data/suscripcion.js'
 
 const fecha = (f) => new Date(f).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })
 
 // Ventana "Usuarios": el dueño invita cajeros y les quita el acceso
-export default function Usuarios({ correoDueno, soloConsulta = false, alCerrar }) {
+export default function Usuarios({ correoDueno, soloConsulta = false, nivel = 'basico', alCambiarPlan, alCerrar }) {
   const [datos, setDatos] = useState(null)
+  const [cajas, setCajas] = useState(null) // { usadas, limite }
   const [error, setError] = useState('')
   const [form, setForm] = useState({ nombre: '', correo: '' })
   const [errorForm, setErrorForm] = useState('')
@@ -21,7 +24,9 @@ export default function Usuarios({ correoDueno, soloConsulta = false, alCerrar }
 
   async function recargar() {
     try {
-      setDatos(await obtenerUsuarios())
+      const [d, c] = await Promise.all([obtenerUsuarios(), infoCajas()])
+      setDatos(d)
+      setCajas(c)
       setError('')
     } catch (e) {
       setError(e.message)
@@ -73,6 +78,10 @@ export default function Usuarios({ correoDueno, soloConsulta = false, alCerrar }
     }
   }
 
+  const pendientes = datos?.invitaciones.length || 0
+  const excedida = !!cajas && cajas.usadas > cajas.limite
+  const lleno = !!cajas && cajas.usadas + pendientes >= cajas.limite
+
   return (
     <div className="fondo" onKeyDown={(e) => e.key === 'Escape' && alCerrar()}>
       <div className="ventana usuarios-ventana">
@@ -85,6 +94,32 @@ export default function Usuarios({ correoDueno, soloConsulta = false, alCerrar }
         </div>
 
         {error && <p className="error">{error}</p>}
+
+        {cajas && (
+          <div className={`cajas-plan${excedida ? ' excedida' : ''}`}>
+            <div>
+              <strong>
+                {cajas.usadas} de {cajas.limite} cajas
+              </strong>
+              <span>
+                Plan {PLANES[nivel]?.nombre || 'Básico'}
+                {pendientes > 0 ? ` · ${pendientes} ${pendientes === 1 ? 'invitación aparta' : 'invitaciones apartan'} caja` : ''}
+              </span>
+            </div>
+            {nivel !== 'plus' && alCambiarPlan && (
+              <button className="dorado" onClick={alCambiarPlan}>
+                Cambiar a Plus ({PLANES.plus.cajas} cajas)
+              </button>
+            )}
+          </div>
+        )}
+        {excedida && (
+          <p className="error">
+            Tienes más cajeros de los que incluye tu plan, así que ningún cajero puede entrar. Quita{' '}
+            {cajas.usadas - cajas.limite === 1 ? 'a 1 cajero' : `a ${cajas.usadas - cajas.limite} cajeros`}
+            {nivel !== 'plus' ? ' o cambia al plan Plus' : ''}.
+          </p>
+        )}
 
         <ul className="lista-usuarios">
           <li>
@@ -137,13 +172,30 @@ export default function Usuarios({ correoDueno, soloConsulta = false, alCerrar }
               <strong>app.orbetienda.com</strong>, cree su cuenta con <strong>{recienInvitado.correo}</strong>, confirme
               su correo y acepte la invitación.
             </p>
-            <a className="boton dorado" href={enlaceInvitacion(recienInvitado, nombreTienda())} target="_blank" rel="noreferrer">
+            <a className="boton-whatsapp" href={enlaceInvitacion(recienInvitado, nombreTienda())} target="_blank" rel="noreferrer">
               Mandarle las instrucciones por WhatsApp
             </a>
           </div>
         )}
 
-        {!soloConsulta && (
+        {!soloConsulta && lleno && (
+          <div className="form-invitar">
+            <p className="sub">
+              Ya usas todas las cajas de tu plan.{' '}
+              {nivel !== 'plus'
+                ? alCambiarPlan
+                  ? `Para invitar a alguien más, cambia al plan Plus (${PLANES.plus.cajas} cajas).`
+                  : 'Para invitar a alguien más necesitas el plan Plus.'
+                : 'Para invitar a alguien más, quita a un cajero o cancela una invitación.'}
+            </p>
+            <div className="botones">
+              <button type="button" className="primario" onClick={alCerrar}>
+                Cerrar
+              </button>
+            </div>
+          </div>
+        )}
+        {!soloConsulta && !lleno && (
           <form className="form-invitar" onSubmit={invitar}>
             <h3>Invitar a un cajero</h3>
             <div className="dos-columnas">
