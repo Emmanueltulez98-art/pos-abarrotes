@@ -1,0 +1,10 @@
+// Configuración para publicar la app en Cloudflare (Workers con archivos estáticos).
+// Cloudflare compila con "npm run build" y sube la carpeta dist.
+{
+  "name": "orbe-tienda",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
