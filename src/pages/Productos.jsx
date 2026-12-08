@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { obtenerProductos, guardarProducto, eliminarProducto } from '../data/productos.js'
+import ImportarProductos from './ImportarProductos.jsx'
 
 // Formulario vacío para un producto nuevo
 const VACIO = {
@@ -36,6 +37,7 @@ export default function Productos({ soloConsulta = false }) {
   const [busqueda, setBusqueda] = useState('')
   const [form, setForm] = useState(null) // null = formulario cerrado
   const [error, setError] = useState('')
+  const [importando, setImportando] = useState(false)
   const buscadorRef = useRef(null)
   const nombreRef = useRef(null)
 
@@ -166,9 +168,12 @@ export default function Productos({ soloConsulta = false }) {
           </p>
         </div>
         {!soloConsulta && (
-          <button className="primario" onClick={() => abrirNuevo()}>
-            + Nuevo producto
-          </button>
+          <div className="acciones-encabezado">
+            <button onClick={() => setImportando(true)}>Importar desde Excel</button>
+            <button className="primario" onClick={() => abrirNuevo()}>
+              + Nuevo producto
+            </button>
+          </div>
         )}
       </div>
 
@@ -185,7 +190,9 @@ export default function Productos({ soloConsulta = false }) {
       {filtrados.length === 0 ? (
         <div className="vacio">
           {productos.length === 0
-            ? 'Aún no hay productos. Agrega el primero con "+ Nuevo producto" o escanea un código en el buscador.'
+            ? soloConsulta
+              ? 'Aún no hay productos.'
+              : 'Aún no hay productos. Súbelos desde Excel, agrega uno con "+ Nuevo producto" o escanea un código en el buscador.'
             : 'Ningún producto coincide con la búsqueda.'}
         </div>
       ) : (
@@ -233,6 +240,14 @@ export default function Productos({ soloConsulta = false }) {
             })}
           </tbody>
         </table>
+      )}
+
+      {importando && (
+        <ImportarProductos
+          productos={productos}
+          alTerminar={() => obtenerProductos().then(setProductos)}
+          alCerrar={() => setImportando(false)}
+        />
       )}
 
       {form && (

@@ -111,13 +111,19 @@ export function Bloqueado({ seccion, alRenovar }) {
   return (
     <div className="bloqueado">
       <h2>{seccion === 'caja' ? 'La caja está en pausa' : 'Las entradas están en pausa'}</h2>
-      <p>
-        Tu suscripción no está activa. Puedes seguir consultando tus productos, clientes y reportes; para volver a
-        {seccion === 'caja' ? ' vender' : ' registrar mercancía'}, renueva tu suscripción.
-      </p>
-      <button className="dorado grande" onClick={alRenovar}>
-        Renovar suscripción
-      </button>
+      {alRenovar ? (
+        <>
+          <p>
+            Tu suscripción no está activa. Puedes seguir consultando tus productos, clientes y reportes; para volver a
+            {seccion === 'caja' ? ' vender' : ' registrar mercancía'}, renueva tu suscripción.
+          </p>
+          <button className="dorado grande" onClick={alRenovar}>
+            Renovar suscripción
+          </button>
+        </>
+      ) : (
+        <p>La suscripción de la tienda no está activa. Avísale al dueño para volver a usar esta sección.</p>
+      )}
     </div>
   )
 }

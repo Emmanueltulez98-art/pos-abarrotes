@@ -1,8 +1,15 @@
 // Guarda la tienda con la que se está trabajando en este momento
 let tienda = null
+let rol = 'dueno' // 'dueno' o 'cajero'
 
-export function setTienda(t) {
+export function setTienda(t, r = 'dueno') {
   tienda = t
+  rol = r === 'cajero' ? 'cajero' : 'dueno'
+}
+
+// El dueño puede todo; el cajero solo vende, fía, registra entradas y salidas de efectivo
+export function esDueno() {
+  return rol === 'dueno'
 }
 
 export function tiendaId() {

@@ -14,6 +14,7 @@ function aVenta(r) {
     cambio: Number(r.cambio),
     demo: r.demo,
     clienteId: r.cliente_id || null,
+    usuarioId: r.usuario_id || null,
     partidas: (r.venta_partidas || []).map((p) => ({
       productoId: p.producto_id,
       nombre: p.nombre,

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { obtenerProductos } from '../data/productos.js'
+import { obtenerProductos, guardarProducto } from '../data/productos.js'
 import { registrarVenta } from '../data/ventas.js'
-import { nombreTienda } from '../data/sesion.js'
+import { nombreTienda, esDueno } from '../data/sesion.js'
 import { imprimir } from '../components/Impresion.jsx'
 import { TicketVenta } from '../components/Tickets.jsx'
 import { obtenerClientes, guardarCliente } from '../data/fiado.js'
@@ -45,6 +45,8 @@ export default function Caja() {
   const [errorCobro, setErrorCobro] = useState('')
   const [ticket, setTicket] = useState(null)
   const [guardando, setGuardando] = useState(false)
+  const [nuevo, setNuevo] = useState(null) // alta rápida: { codigo, nombre, precio, unidad }
+  const [errorNuevo, setErrorNuevo] = useState('')
   const entradaRef = useRef(null)
 
   useEffect(() => {
@@ -114,9 +116,55 @@ export default function Caja() {
       const porCodigo = productos.find((p) => p.codigo === texto)
       if (porCodigo) return agregar(porCodigo)
       if (sugerencias.length) return agregar(sugerencias[seleccion] || sugerencias[0])
+      if (/^\d{4,}$/.test(texto)) {
+        setEntrada('')
+        if (esDueno()) {
+          // Código que no existe: darlo de alta aquí mismo y seguir con la venta
+          setErrorNuevo('')
+          setNuevo({ codigo: texto, nombre: '', precio: '', unidad: 'pieza' })
+        } else {
+          setAviso(`El código ${texto} no está dado de alta. Pídele al dueño que registre el producto.`)
+        }
+        return
+      }
       setAviso(`No se encontró ningún producto con "${texto}".`)
       setEntrada('')
     }
+  }
+
+  async function guardarNuevo(e) {
+    e.preventDefault()
+    const nombre = nuevo.nombre.trim()
+    const precio = Number(nuevo.precio)
+    if (!nombre) return setErrorNuevo('Escribe el nombre del producto.')
+    if (!(precio > 0)) return setErrorNuevo('El precio debe ser mayor a 0.')
+    setGuardando(true)
+    setErrorNuevo('')
+    try {
+      const lista = await guardarProducto({
+        codigo: nuevo.codigo,
+        nombre,
+        categoria: '',
+        unidad: nuevo.unidad,
+        precio,
+        existencia: 0,
+        minimo: 0,
+      })
+      setProductos(lista)
+      setNuevo(null)
+      const creado = lista.find((p) => p.codigo === nuevo.codigo)
+      if (creado) agregar(creado)
+      else enfocar()
+    } catch (err) {
+      setErrorNuevo(err.message)
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  function cerrarNuevo() {
+    setNuevo(null)
+    enfocar()
   }
 
   function cambiarPiezas(indice, delta) {
@@ -379,6 +427,56 @@ export default function Caja() {
           Cancelar venta
         </button>
       </aside>
+
+      {/* Alta rápida: código que no existe (solo el dueño) */}
+      {nuevo && (
+        <div className="fondo" onKeyDown={(e) => e.key === 'Escape' && cerrarNuevo()}>
+          <form className="ventana angosta" onSubmit={guardarNuevo}>
+            <h2>Producto nuevo</h2>
+            <p className="sub">
+              El código <strong>{nuevo.codigo}</strong> no está registrado. Dalo de alta y se agrega a la venta.
+            </p>
+            <label>
+              Nombre *
+              <input
+                autoFocus
+                value={nuevo.nombre}
+                onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })}
+                placeholder="Ej. Galletas Marías 170 g"
+              />
+            </label>
+            <div className="pestanas">
+              <button type="button" className={nuevo.unidad === 'pieza' ? 'activo' : ''} onClick={() => setNuevo({ ...nuevo, unidad: 'pieza' })}>
+                Por pieza
+              </button>
+              <button type="button" className={nuevo.unidad === 'kg' ? 'activo' : ''} onClick={() => setNuevo({ ...nuevo, unidad: 'kg' })}>
+                Por kilo
+              </button>
+            </div>
+            <label>
+              Precio {nuevo.unidad === 'kg' ? 'por kg' : 'por pieza'} *
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                inputMode="decimal"
+                value={nuevo.precio}
+                onChange={(e) => setNuevo({ ...nuevo, precio: e.target.value })}
+              />
+            </label>
+            <p className="sub">La existencia empieza en 0. Después puedes completar categoría y existencia en Productos.</p>
+            {errorNuevo && <p className="error">{errorNuevo}</p>}
+            <div className="botones">
+              <button type="button" onClick={cerrarNuevo}>
+                Cancelar
+              </button>
+              <button type="submit" className="primario" disabled={guardando}>
+                {guardando ? 'Guardando…' : 'Guardar y agregar'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Ventana de granel */}
       {granel && (

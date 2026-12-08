@@ -5,6 +5,7 @@ import { obtenerProductos } from '../data/productos.js'
 import { obtenerVentas } from '../data/ventas.js'
 import { obtenerAbonos } from '../data/fiado.js'
 import { cargarDatosDemo, borrarDatosDemo } from '../data/demo.js'
+import { nombresUsuarios } from '../data/usuarios.js'
 
 const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })
 const dineroCorto = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 })
@@ -39,6 +40,7 @@ export default function Reportes({ soloConsulta = false }) {
   const [abonos, setAbonos] = useState([])
   const [periodo, setPeriodo] = useState('hoy')
   const [abierta, setAbierta] = useState(null)
+  const [cajeros, setCajeros] = useState({}) // user_id -> nombre
   const [mensaje, setMensaje] = useState('')
 
   const [cargando, setCargando] = useState(false)
@@ -56,6 +58,10 @@ export default function Reportes({ soloConsulta = false }) {
       setCargando(false)
     }
   }
+
+  useEffect(() => {
+    nombresUsuarios().then(setCajeros)
+  }, [])
 
   useEffect(() => {
     recargar()
@@ -277,7 +283,7 @@ export default function Reportes({ soloConsulta = false }) {
                 </thead>
                 <tbody>
                   {datos.delPeriodo.slice(0, 30).map((v) => (
-                    <FilaVenta key={v.id} venta={v} abierta={abierta === v.id} alternar={() => setAbierta(abierta === v.id ? null : v.id)} />
+                    <FilaVenta key={v.id} venta={v} cajero={cajeros[v.usuarioId]} abierta={abierta === v.id} alternar={() => setAbierta(abierta === v.id ? null : v.id)} />
                   ))}
                 </tbody>
               </table>
@@ -306,7 +312,7 @@ export default function Reportes({ soloConsulta = false }) {
 }
 
 // Fila de venta que se expande para ver el detalle del ticket
-function FilaVenta({ venta, abierta, alternar }) {
+function FilaVenta({ venta, cajero, abierta, alternar }) {
   const f = new Date(venta.fecha)
   return (
     <>
@@ -339,6 +345,7 @@ function FilaVenta({ venta, abierta, alternar }) {
                 </>
               )}
             </div>
+            {cajero && <div className="linea-ticket sub">Atendió: {cajero}</div>}
             <button
               className="reimprimir"
               onClick={(e) => {

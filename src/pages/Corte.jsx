@@ -6,8 +6,10 @@ import {
   eliminarMovimientoCaja,
   registrarCorte,
   obtenerCortes,
+  anularCorte,
+  obtenerCajaAbiertaDesde,
 } from '../data/corte.js'
-import { nombreTienda } from '../data/sesion.js'
+import { nombreTienda, esDueno } from '../data/sesion.js'
 import { imprimir } from '../components/Impresion.jsx'
 import { TicketCorte } from '../components/Tickets.jsx'
 
@@ -90,7 +92,9 @@ function Desglose({ datos }) {
 }
 
 export default function Corte({ soloConsulta = false }) {
+  const dueno = esDueno()
   const [resumen, setResumen] = useState(null)
+  const [desde, setDesde] = useState(null) // para el cajero, que no ve el resumen
   const [movimientos, setMovimientos] = useState([])
   const [cortes, setCortes] = useState([])
   const [cargando, setCargando] = useState(true)
@@ -108,9 +112,17 @@ export default function Corte({ soloConsulta = false }) {
   async function recargar() {
     setError('')
     try {
+      if (!dueno) {
+        // El cajero solo registra salidas y entradas; el corte lo hace el dueño
+        const d = await obtenerCajaAbiertaDesde()
+        setDesde(d)
+        setMovimientos(await obtenerMovimientosCaja(d))
+        return
+      }
       const r = await obtenerResumenCaja()
       const [m, c] = await Promise.all([obtenerMovimientosCaja(r.desde), obtenerCortes()])
       setResumen(r)
+      setDesde(r.desde)
       setMovimientos(m)
       setCortes(c)
     } catch (e) {
@@ -183,10 +195,130 @@ export default function Corte({ soloConsulta = false }) {
     }
   }
 
+  // Solo se puede anular el último corte que no esté anulado
+  const ultimoVigente = cortes.find((c) => !c.anulado)
+
+  async function anular(corte, motivo) {
+    await anularCorte(corte.id, motivo)
+    setHecho(null)
+    setDetalle(null)
+    await recargar()
+  }
+
   const cambiarCantidad = (clave, valor) =>
     setCierre({ ...cierre, conteo: { ...cierre.conteo, [clave]: valor.replace(/\D/g, '') } })
 
   if (cargando) return <div className="vacio">Cargando la caja…</div>
+
+  const listaMovimientos =
+    movimientos.length === 0 ? (
+      <p className="sub">
+        Sin movimientos. Si pagas a un proveedor o sacas dinero de la caja, regístralo aquí para que el corte cuadre.
+      </p>
+    ) : (
+      <ul className="movimientos">
+        {movimientos.map((m) => (
+          <li key={m.id}>
+            <div>
+              <div>{m.concepto}</div>
+              <div className="unidad">
+                {m.tipo === 'salida' ? 'Salida' : 'Entrada'} · {hora(m.fecha)}
+              </div>
+            </div>
+            <div className="mov-derecha">
+              <strong className={m.tipo === 'salida' ? 'texto-peligro' : 'monto-abono'}>
+                {m.tipo === 'salida' ? '−' : '+'}
+                {dinero.format(m.monto)}
+              </strong>
+              {dueno && !soloConsulta && (
+                <button className="enlace" onClick={() => borrarMovimiento(m)} title="Borrar">
+                  Borrar
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    )
+
+  const ventanaMovimiento = mov && (
+    <div className="fondo" onKeyDown={(e) => e.key === 'Escape' && setMov(null)}>
+      <form className="ventana angosta" onSubmit={guardarMovimiento}>
+        <h2>{mov.tipo === 'salida' ? 'Sacar dinero de la caja' : 'Meter dinero a la caja'}</h2>
+        <div className="pestanas">
+          <button type="button" className={mov.tipo === 'salida' ? 'activo' : ''} onClick={() => setMov({ ...mov, tipo: 'salida' })}>
+            Salida
+          </button>
+          <button type="button" className={mov.tipo === 'entrada' ? 'activo' : ''} onClick={() => setMov({ ...mov, tipo: 'entrada' })}>
+            Entrada
+          </button>
+        </div>
+        <label>
+          Monto
+          <input
+            autoFocus
+            type="number"
+            min="0"
+            step="0.5"
+            inputMode="decimal"
+            value={mov.monto}
+            onChange={(e) => setMov({ ...mov, monto: e.target.value })}
+          />
+        </label>
+        <label>
+          ¿Para qué fue?
+          <input
+            value={mov.concepto}
+            onChange={(e) => setMov({ ...mov, concepto: e.target.value })}
+            placeholder={mov.tipo === 'salida' ? 'Ej. Chofer de Sabritas' : 'Ej. Morralla para cambio'}
+          />
+        </label>
+        <div className="atajos">
+          {CONCEPTOS[mov.tipo].map((c) => (
+            <button type="button" key={c} onClick={() => setMov({ ...mov, concepto: c })}>
+              {c}
+            </button>
+          ))}
+        </div>
+        {!dueno && <p className="sub">Una vez registrado, solo el dueño lo puede borrar.</p>}
+        {errorMov && <p className="error">{errorMov}</p>}
+        <div className="botones">
+          <button type="button" onClick={() => setMov(null)}>
+            Cancelar
+          </button>
+          <button type="submit" className="primario" disabled={guardando}>
+            {guardando ? 'Guardando…' : mov.tipo === 'salida' ? 'Registrar salida' : 'Registrar entrada'}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+
+  // Vista del cajero: solo salidas y entradas de efectivo
+  if (!dueno) {
+    return (
+      <section>
+        <div className="encabezado">
+          <div>
+            <h1>Salidas y entradas de efectivo</h1>
+            <p className="sub">
+              El corte de caja lo hace el dueño.{desde ? ` Caja abierta desde el ${fechaHora(desde)}` : ''}
+            </p>
+          </div>
+          {!soloConsulta && (
+            <div className="acciones-encabezado">
+              <button className="primario" onClick={() => setMov({ tipo: 'salida', monto: '', concepto: '' })}>
+                Registrar salida o entrada
+              </button>
+            </div>
+          )}
+        </div>
+        {error && <p className="error">{error}</p>}
+        <div className="tarjeta">{listaMovimientos}</div>
+        {ventanaMovimiento}
+      </section>
+    )
+  }
 
   return (
     <section>
@@ -222,35 +354,7 @@ export default function Corte({ soloConsulta = false }) {
           </div>
           <div className="tarjeta">
             <h3>Entradas y salidas de efectivo</h3>
-            {movimientos.length === 0 ? (
-              <p className="sub">
-                Sin movimientos. Si pagas a un proveedor o sacas dinero de la caja, regístralo aquí para que el corte cuadre.
-              </p>
-            ) : (
-              <ul className="movimientos">
-                {movimientos.map((m) => (
-                  <li key={m.id}>
-                    <div>
-                      <div>{m.concepto}</div>
-                      <div className="unidad">
-                        {m.tipo === 'salida' ? 'Salida' : 'Entrada'} · {hora(m.fecha)}
-                      </div>
-                    </div>
-                    <div className="mov-derecha">
-                      <strong className={m.tipo === 'salida' ? 'texto-peligro' : 'monto-abono'}>
-                        {m.tipo === 'salida' ? '−' : '+'}
-                        {dinero.format(m.monto)}
-                      </strong>
-                      {!soloConsulta && (
-                        <button className="enlace" onClick={() => borrarMovimiento(m)} title="Borrar">
-                          Borrar
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {listaMovimientos}
           </div>
         </div>
       )}
@@ -271,9 +375,9 @@ export default function Corte({ soloConsulta = false }) {
           </thead>
           <tbody>
             {cortes.map((c) => {
-              const d = diferenciaTexto(c.diferencia)
+              const d = c.anulado ? { texto: 'Anulado', clase: 'anulado' } : diferenciaTexto(c.diferencia)
               return (
-                <tr key={c.id} className="clicable" onClick={() => setDetalle(c)}>
+                <tr key={c.id} className={`clicable${c.anulado ? ' fila-anulada' : ''}`} onClick={() => setDetalle(c)}>
                   <td className="celda-titulo">
                     #{c.folio} · {fechaHora(c.hasta)}
                   </td>
@@ -297,57 +401,7 @@ export default function Corte({ soloConsulta = false }) {
       )}
 
       {/* Registrar salida o entrada de efectivo */}
-      {mov && (
-        <div className="fondo" onKeyDown={(e) => e.key === 'Escape' && setMov(null)}>
-          <form className="ventana angosta" onSubmit={guardarMovimiento}>
-            <h2>{mov.tipo === 'salida' ? 'Sacar dinero de la caja' : 'Meter dinero a la caja'}</h2>
-            <div className="pestanas">
-              <button type="button" className={mov.tipo === 'salida' ? 'activo' : ''} onClick={() => setMov({ ...mov, tipo: 'salida' })}>
-                Salida
-              </button>
-              <button type="button" className={mov.tipo === 'entrada' ? 'activo' : ''} onClick={() => setMov({ ...mov, tipo: 'entrada' })}>
-                Entrada
-              </button>
-            </div>
-            <label>
-              Monto
-              <input
-                autoFocus
-                type="number"
-                min="0"
-                step="0.5"
-                inputMode="decimal"
-                value={mov.monto}
-                onChange={(e) => setMov({ ...mov, monto: e.target.value })}
-              />
-            </label>
-            <label>
-              ¿Para qué fue?
-              <input
-                value={mov.concepto}
-                onChange={(e) => setMov({ ...mov, concepto: e.target.value })}
-                placeholder={mov.tipo === 'salida' ? 'Ej. Chofer de Sabritas' : 'Ej. Morralla para cambio'}
-              />
-            </label>
-            <div className="atajos">
-              {CONCEPTOS[mov.tipo].map((c) => (
-                <button type="button" key={c} onClick={() => setMov({ ...mov, concepto: c })}>
-                  {c}
-                </button>
-              ))}
-            </div>
-            {errorMov && <p className="error">{errorMov}</p>}
-            <div className="botones">
-              <button type="button" onClick={() => setMov(null)}>
-                Cancelar
-              </button>
-              <button type="submit" className="primario" disabled={guardando}>
-                {guardando ? 'Guardando…' : mov.tipo === 'salida' ? 'Registrar salida' : 'Registrar entrada'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      {ventanaMovimiento}
 
       {/* Hacer el corte: contar billetes y monedas */}
       {cierre && resumen && (
@@ -444,6 +498,8 @@ export default function Corte({ soloConsulta = false }) {
         <ComprobanteCorte
           corte={hecho || detalle}
           nuevo={Boolean(hecho)}
+          puedeAnular={!soloConsulta && ultimoVigente?.id === (hecho || detalle).id}
+          alAnular={(motivo) => anular(hecho || detalle, motivo)}
           alCerrar={() => {
             setHecho(null)
             setDetalle(null)
@@ -454,8 +510,25 @@ export default function Corte({ soloConsulta = false }) {
   )
 }
 
-function ComprobanteCorte({ corte, nuevo, alCerrar }) {
+function ComprobanteCorte({ corte, nuevo, puedeAnular, alAnular, alCerrar }) {
   const d = diferenciaTexto(corte.diferencia)
+  const [anulando, setAnulando] = useState(null) // motivo que se está escribiendo
+  const [errorAnular, setErrorAnular] = useState('')
+  const [trabajando, setTrabajando] = useState(false)
+
+  async function confirmarAnular(e) {
+    e.preventDefault()
+    if (!anulando.trim()) return setErrorAnular('Escribe por qué se anula.')
+    setTrabajando(true)
+    setErrorAnular('')
+    try {
+      await alAnular(anulando.trim())
+    } catch (err) {
+      setErrorAnular(err.message)
+      setTrabajando(false)
+    }
+  }
+
   const piezas = DENOMINACIONES.filter((x) => corte.conteo && corte.conteo[x.clave])
   return (
     <div className="fondo" onKeyDown={(e) => e.key === 'Escape' && alCerrar()}>
@@ -467,6 +540,11 @@ function ComprobanteCorte({ corte, nuevo, alCerrar }) {
             {fechaHora(corte.desde)} – {hora(corte.hasta)}
           </div>
         </div>
+        {corte.anulado && (
+          <p className="aviso-anulado">
+            <strong>Corte anulado.</strong> {corte.motivoAnulacion}
+          </p>
+        )}
         <hr />
         <Desglose datos={corte} />
         <hr />
@@ -507,12 +585,41 @@ function ComprobanteCorte({ corte, nuevo, alCerrar }) {
         )}
         <hr />
         <div className="centro unidad">Orbe Tienda</div>
-        <div className="botones-ticket">
-          <button onClick={() => imprimir(<TicketCorte corte={corte} />)}>Imprimir</button>
-          <button className="primario" onClick={alCerrar} autoFocus>
-            {nuevo ? 'Listo' : 'Cerrar'}
-          </button>
-        </div>
+        {anulando !== null ? (
+          <form className="form-anular" onSubmit={confirmarAnular}>
+            <label>
+              ¿Por qué se anula?
+              <input
+                autoFocus
+                value={anulando}
+                onChange={(e) => setAnulando(e.target.value)}
+                placeholder="Ej. Se contó mal el dinero"
+              />
+            </label>
+            <p className="sub">La caja se vuelve a abrir para que hagas el corte de nuevo. Este corte queda marcado como anulado.</p>
+            {errorAnular && <p className="error">{errorAnular}</p>}
+            <div className="botones-ticket">
+              <button type="button" onClick={() => setAnulando(null)}>
+                No anular
+              </button>
+              <button type="submit" className="peligro" disabled={trabajando}>
+                {trabajando ? 'Anulando…' : 'Anular corte'}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="botones-ticket">
+            {puedeAnular && (
+              <button className="peligro" onClick={() => setAnulando('')}>
+                Anular
+              </button>
+            )}
+            {!corte.anulado && <button onClick={() => imprimir(<TicketCorte corte={corte} />)}>Imprimir</button>}
+            <button className="primario" onClick={alCerrar} autoFocus>
+              {nuevo ? 'Listo' : 'Cerrar'}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )

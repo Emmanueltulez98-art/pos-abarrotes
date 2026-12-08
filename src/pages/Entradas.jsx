@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { obtenerProductos, guardarProducto } from '../data/productos.js'
 import { obtenerEntradas, registrarEntrada } from '../data/entradas.js'
+import { esDueno } from '../data/sesion.js'
 
 const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })
 const redondear = (n) => Math.round(n * 100) / 100
@@ -103,6 +104,11 @@ export default function Entradas() {
       const porCodigo = productos.find((p) => p.codigo === texto)
       if (porCodigo) return agregar(porCodigo)
       if (sugerencias.length) return agregar(sugerencias[seleccion] || sugerencias[0])
+      if (/^\d{4,}$/.test(texto) && !esDueno()) {
+        setAviso(`El código ${texto} no está dado de alta. Pídele al dueño que registre el producto.`)
+        setEntrada('')
+        return
+      }
       if (/^\d{4,}$/.test(texto)) {
         // Código que no existe: ofrecer darlo de alta
         setErrorNuevo('')

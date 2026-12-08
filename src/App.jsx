@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { supabase, configurado, diagnostico } from './lib/supabase.js'
 import { setTienda } from './data/sesion.js'
-import { obtenerMiTienda, crearTienda } from './data/tienda.js'
+import { obtenerAcceso, crearTienda } from './data/tienda.js'
+import { aceptarInvitacion, rechazarInvitacion } from './data/usuarios.js'
 import Acceso, { CrearTienda, NuevaContrasena } from './pages/Acceso.jsx'
 import Productos from './pages/Productos.jsx'
 import Caja from './pages/Caja.jsx'
@@ -10,6 +11,7 @@ import Entradas from './pages/Entradas.jsx'
 import Fiado from './pages/Fiado.jsx'
 import Corte from './pages/Corte.jsx'
 import MiTienda from './pages/MiTienda.jsx'
+import Usuarios, { Invitaciones } from './pages/Usuarios.jsx'
 import Icono from './components/Icono.jsx'
 import Planes, { ConfirmandoPago, Bloqueado } from './pages/Planes.jsx'
 import { obtenerSuscripcion, estaActiva, abrirPortal } from './data/suscripcion.js'
@@ -20,7 +22,7 @@ const SECCIONES = [
   { id: 'entradas', nombre: 'Entradas' },
   { id: 'fiado', nombre: 'Fiado' },
   { id: 'corte', nombre: 'Corte' },
-  { id: 'reportes', nombre: 'Reportes' },
+  { id: 'reportes', nombre: 'Reportes', soloDueno: true },
 ] // el id también es el nombre del ícono
 
 export default function App() {
@@ -34,6 +36,10 @@ export default function App() {
   const [verPlanes, setVerPlanes] = useState(false)
   const [confirmandoPago, setConfirmandoPago] = useState(false)
   const [verMiTienda, setVerMiTienda] = useState(false)
+  const [verUsuarios, setVerUsuarios] = useState(false)
+  const [rol, setRol] = useState('dueno') // 'dueno' o 'cajero'
+  const [nombreUsuario, setNombreUsuario] = useState('')
+  const [acceso, setAcceso] = useState(null) // invitaciones pendientes cuando no hay tienda
 
   // Escuchar si el usuario entra o sale
   useEffect(() => {
@@ -58,27 +64,46 @@ export default function App() {
       return
     }
     setEstado('cargando')
-    obtenerMiTienda()
-      .then((t) => {
-        if (t) {
-          setTienda(t)
-          setTiendaActual(t)
-          setSeccion('caja')
-          return cargarSuscripcion().then(() => setEstado('listo'))
-        } else {
-          setEstado('crear-tienda')
-        }
-      })
-      .catch((e) => {
-        setError(e.message)
-        setEstado('error')
-      })
+    cargarAcceso().catch((e) => {
+      setError(e.message)
+      setEstado('error')
+    })
   }, [usuarioId, sesionConocida])
+
+  // Tienda propia (dueño), tienda donde es cajero, o invitaciones pendientes
+  async function cargarAcceso() {
+    const a = await obtenerAcceso()
+    if (a.tienda && a.rol) {
+      setTienda(a.tienda, a.rol)
+      setTiendaActual(a.tienda)
+      setRol(a.rol)
+      setNombreUsuario(a.nombre)
+      setSeccion('caja')
+      await cargarSuscripcion()
+      setEstado('listo')
+    } else if (a.invitaciones.length > 0 || a.quitado) {
+      setAcceso(a)
+      setEstado('invitaciones')
+    } else {
+      setEstado('crear-tienda')
+    }
+  }
+
+  async function alAceptarInvitacion(id) {
+    await aceptarInvitacion(id)
+    await cargarAcceso()
+  }
+
+  async function alRechazarInvitacion(id) {
+    await rechazarInvitacion(id)
+    await cargarAcceso()
+  }
 
   async function alCrearTienda(nombre) {
     const t = await crearTienda(nombre)
-    setTienda(t)
+    setTienda(t, 'dueno')
     setTiendaActual(t)
+    setRol('dueno')
     await cargarSuscripcion()
     setEstado('listo')
   }
@@ -135,8 +160,8 @@ export default function App() {
           </table>
           {enLinea ? (
             <p className="sub">
-              Estás en la versión publicada. Revisa estos nombres en Netlify → Site configuration → Environment
-              variables, y luego en Deploys usa "Trigger deploy → Clear cache and deploy site".
+              Estás en la versión publicada. Revisa estos nombres en Cloudflare → Workers & Pages → orbe-tienda →
+              Settings → Build → Variables (deben ir como variables de compilación) y vuelve a publicar.
             </p>
           ) : (
             <p className="sub">
@@ -163,10 +188,36 @@ export default function App() {
   }
   if (estado === 'acceso') return <Acceso />
   if (estado === 'crear-tienda') return <CrearTienda alCrear={alCrearTienda} alSalir={salir} />
+  if (estado === 'invitaciones') {
+    return (
+      <Invitaciones
+        invitaciones={acceso?.invitaciones || []}
+        quitado={acceso?.quitado}
+        correo={sesion?.user?.email}
+        alAceptar={alAceptarInvitacion}
+        alRechazar={alRechazarInvitacion}
+        alCrearPropia={() => setEstado('crear-tienda')}
+        alSalir={salir}
+      />
+    )
+  }
   if (confirmandoPago) return <ConfirmandoPago />
 
   const activa = estaActiva(suscripcion)
   const soloConsulta = !activa
+  const esDueno = rol === 'dueno'
+  // El cajero no paga: si la tienda nunca ha tenido suscripción, solo ve un aviso
+  if (!activa && !suscripcion?.yaPago && !esDueno) {
+    return (
+      <div className="acceso">
+        <div className="ventana">
+          <h2>{tienda?.nombre}</h2>
+          <p className="sub">La tienda todavía no tiene una suscripción activa. Pídele al dueño que la active para empezar a vender.</p>
+          <button onClick={salir}>Salir</button>
+        </div>
+      </div>
+    )
+  }
   // Portal de pago: una cuenta que nunca ha pagado no entra a la app hasta suscribirse
   if (!activa && !suscripcion?.yaPago) {
     return <Planes nombreTienda={tienda?.nombre} alSalir={salir} />
@@ -181,7 +232,7 @@ export default function App() {
     ? new Date(suscripcion.periodoFin).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })
     : ''
 
-  const botonesNav = SECCIONES.map((s) => (
+  const botonesNav = SECCIONES.filter((s) => esDueno || !s.soloDueno).map((s) => (
     <button
       key={s.id}
       className={seccion === s.id ? 'activo' : ''}
@@ -209,17 +260,27 @@ export default function App() {
         </div>
         <nav className="nav-superior">{botonesNav}</nav>
         <div className="usuario">
-          <button onClick={() => setVerMiTienda(true)} title="Mi tienda">
-            <Icono nombre="tienda" tam={18} />
-            <span className="solo-escritorio">Mi tienda</span>
-          </button>
-          {suscripcion?.tieneCliente && (
+          {esDueno && (
+            <button onClick={() => setVerMiTienda(true)} title="Mi tienda">
+              <Icono nombre="tienda" tam={18} />
+              <span className="solo-escritorio">Mi tienda</span>
+            </button>
+          )}
+          {esDueno && (
+            <button onClick={() => setVerUsuarios(true)} title="Usuarios">
+              <Icono nombre="usuarios" tam={18} />
+              <span className="solo-escritorio">Usuarios</span>
+            </button>
+          )}
+          {esDueno && suscripcion?.tieneCliente && (
             <button onClick={administrarSuscripcion} title="Mi suscripción">
               <Icono nombre="tarjeta" tam={18} />
               <span className="solo-escritorio">Mi suscripción</span>
             </button>
           )}
-          <span className="solo-escritorio correo-usuario">{sesion?.user?.email}</span>
+          <span className="solo-escritorio correo-usuario">
+            {esDueno ? sesion?.user?.email : `${nombreUsuario || sesion?.user?.email} · Cajero`}
+          </span>
           <button onClick={salir} title="Salir">
             <Icono nombre="salir" tam={18} />
             <span className="solo-escritorio">Salir</span>
@@ -228,7 +289,15 @@ export default function App() {
       </header>
 
       <main className="contenido">
-        {soloConsulta && (
+        {soloConsulta && !esDueno && (
+          <div className="aviso-suscripcion">
+            <p>
+              <strong>Modo consulta.</strong> La suscripción de la tienda no está activa. Avísale al dueño para volver a
+              vender.
+            </p>
+          </div>
+        )}
+        {soloConsulta && esDueno && (
           <div className="aviso-suscripcion">
             <p>
               <strong>Modo consulta.</strong> Tu suscripción no está activa: puedes ver tu información, pero no vender ni
@@ -239,7 +308,7 @@ export default function App() {
             </button>
           </div>
         )}
-        {!soloConsulta && suscripcion?.estado === 'past_due' && (
+        {esDueno && !soloConsulta && suscripcion?.estado === 'past_due' && (
           <div className="aviso-suscripcion">
             <p>
               <strong>No pudimos cobrar tu suscripción.</strong> Actualiza tu tarjeta para no perder el acceso a la caja.
@@ -249,18 +318,20 @@ export default function App() {
             </button>
           </div>
         )}
-        {!soloConsulta && suscripcion?.cancelarAlFinal && (
+        {esDueno && !soloConsulta && suscripcion?.cancelarAlFinal && (
           <div className="aviso-suscripcion suave">
             <p>Cancelaste tu suscripción: la caja funcionará hasta el {finPeriodo}.</p>
             <button onClick={administrarSuscripcion}>Reactivar</button>
           </div>
         )}
-        {seccion === 'caja' && (soloConsulta ? <Bloqueado seccion="caja" alRenovar={renovar} /> : <Caja />)}
-        {seccion === 'productos' && <Productos soloConsulta={soloConsulta} />}
-        {seccion === 'entradas' && (soloConsulta ? <Bloqueado seccion="entradas" alRenovar={renovar} /> : <Entradas />)}
+        {seccion === 'caja' &&
+          (soloConsulta ? <Bloqueado seccion="caja" alRenovar={esDueno ? renovar : null} /> : <Caja />)}
+        {seccion === 'productos' && <Productos soloConsulta={soloConsulta || !esDueno} />}
+        {seccion === 'entradas' &&
+          (soloConsulta ? <Bloqueado seccion="entradas" alRenovar={esDueno ? renovar : null} /> : <Entradas />)}
         {seccion === 'fiado' && <Fiado />}
         {seccion === 'corte' && <Corte soloConsulta={soloConsulta} />}
-        {seccion === 'reportes' && <Reportes soloConsulta={soloConsulta} />}
+        {seccion === 'reportes' && esDueno && <Reportes soloConsulta={soloConsulta} />}
       </main>
 
       <nav className="nav-inferior">{botonesNav}</nav>
@@ -270,11 +341,15 @@ export default function App() {
           tienda={tienda}
           alCerrar={() => setVerMiTienda(false)}
           alGuardar={(t) => {
-            setTienda(t)
+            setTienda(t, 'dueno')
             setTiendaActual(t)
             setVerMiTienda(false)
           }}
         />
+      )}
+
+      {verUsuarios && (
+        <Usuarios correoDueno={sesion?.user?.email} soloConsulta={soloConsulta} alCerrar={() => setVerUsuarios(false)} />
       )}
     </div>
   )

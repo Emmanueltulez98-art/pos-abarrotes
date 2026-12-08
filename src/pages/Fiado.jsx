@@ -7,7 +7,7 @@ import {
   registrarAbono,
   enlaceWhatsApp,
 } from '../data/fiado.js'
-import { nombreTienda } from '../data/sesion.js'
+import { nombreTienda, esDueno } from '../data/sesion.js'
 import { imprimir } from '../components/Impresion.jsx'
 import { EstadoCuenta } from '../components/Tickets.jsx'
 
@@ -247,9 +247,11 @@ export default function Fiado() {
                   {abierto.limite ? ` · Límite ${dinero.format(abierto.limite)}` : ''}
                 </p>
               </div>
-              <button className="enlace" onClick={() => abrirForm(abierto)}>
-                Editar
-              </button>
+              {esDueno() && (
+                <button className="enlace" onClick={() => abrirForm(abierto)}>
+                  Editar
+                </button>
+              )}
             </div>
 
             <div className="saldo-cuenta">

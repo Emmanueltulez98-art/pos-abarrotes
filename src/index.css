@@ -544,6 +544,65 @@ code { background: #eaeef6; padding: 0.05rem 0.35rem; border-radius: 4px; font-s
 .resultado.bajo { color: var(--bajo); }
 .resultado.agotado { color: var(--peligro); }
 
+/* ---------- Usuarios (dueño y cajeros) ---------- */
+a.enlace { color: var(--primario); font-weight: 600; text-decoration: none; font-size: 0.85rem; }
+a.enlace:hover { text-decoration: underline; }
+a.boton {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 0.65rem 1.1rem; border-radius: var(--radio-chico);
+  font-weight: 700; text-decoration: none; text-align: center;
+}
+a.boton.dorado { background: var(--orbita); color: var(--noche); }
+a.boton.dorado:hover { background: var(--orbita-hover); }
+.ventana.usuarios-ventana { max-width: 620px; }
+.lista-usuarios { list-style: none; margin: 0; padding: 0; border: 1px solid var(--borde); border-radius: var(--radio); }
+.lista-usuarios li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.8rem 1rem; border-bottom: 1px solid var(--borde); }
+.lista-usuarios li:last-child { border-bottom: none; }
+.lista-usuarios .unidad { font-size: 0.82rem; margin-top: 0.1rem; overflow-wrap: anywhere; }
+.lista-usuarios .mov-derecha { flex-direction: row; align-items: center; gap: 0.75rem; flex-wrap: wrap; justify-content: flex-end; }
+.lista-usuarios .estado:not(.ok):not(.bajo) { background: var(--primario-suave); color: var(--primario); }
+.lista-usuarios .texto-peligro { color: var(--peligro); }
+.aviso-invitacion { display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem; border-radius: var(--radio); background: var(--ok-suave); }
+.aviso-invitacion p { margin: 0; font-size: 0.92rem; }
+.form-invitar { display: flex; flex-direction: column; gap: 0.85rem; padding-top: 0.25rem; border-top: 1px solid var(--borde); }
+.form-invitar h3 { margin: 0.6rem 0 0; font-size: 1.05rem; }
+.form-invitar .dos-columnas { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+
+/* ---------- Cortes anulados ---------- */
+.estado.anulado { background: #eceff5; color: var(--suave); }
+.tabla tr.fila-anulada td { color: var(--suave); }
+.tabla tr.fila-anulada .num { text-decoration: line-through; }
+.aviso-anulado { margin: 0.4rem 0 0; padding: 0.6rem 0.8rem; border-radius: var(--radio-chico); background: var(--peligro-suave); color: var(--peligro); font-size: 0.85rem; }
+.form-anular { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.4rem; font-family: var(--fuente-texto); }
+.form-anular label { display: flex; flex-direction: column; gap: 0.35rem; font-weight: 600; font-size: 0.88rem; }
+.form-anular .sub { margin: 0; font-size: 0.82rem; }
+
+/* ---------- Importar productos desde Excel ---------- */
+.ventana.importar { max-width: 860px; }
+.pasos-importar { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; }
+.pasos-importar > div { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; padding: 1rem; border-radius: var(--radio); background: #f5f7fc; }
+.pasos-importar .sub { margin: 0; font-size: 0.85rem; flex: 1; }
+.zona-archivo {
+  display: flex; flex-direction: column; align-items: center; gap: 0.35rem; text-align: center;
+  padding: 1.6rem 1rem; border: 2px dashed var(--borde-fuerte); border-radius: var(--radio);
+  color: var(--primario); cursor: pointer; transition: background 0.15s, border-color 0.15s;
+}
+.zona-archivo:hover, .zona-archivo.arrastrando { background: var(--primario-suave); border-color: var(--primario); }
+.zona-archivo strong { color: var(--texto); }
+.zona-archivo .sub { font-weight: 400; }
+.zona-archivo input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.zona-archivo:focus-within { outline: 2px solid var(--primario); outline-offset: 2px; }
+.resumen-importar { display: flex; flex-direction: column; gap: 0.6rem; }
+.resumen-importar .archivo-nombre { font-family: var(--fuente-mono); font-size: 0.82rem; color: var(--suave); overflow-wrap: anywhere; }
+.resumen-importar .pestanas { grid-template-columns: repeat(4, auto); }
+.tabla-importar { max-height: 46vh; overflow: auto; border: 1px solid var(--borde); border-radius: var(--radio); }
+.tabla-importar thead th { position: sticky; top: 0; background: var(--tarjeta); z-index: 1; }
+.solo-movil { display: none; }
+.error-renglon { color: var(--peligro); font-size: 0.8rem; margin-top: 0.15rem; }
+.importe-resultado { display: flex; justify-content: center; gap: 1.5rem; flex-wrap: wrap; margin: 0; }
+.importe-resultado span { display: flex; flex-direction: column; color: var(--suave); }
+.importe-resultado strong { font-family: var(--fuente-titulos); font-size: 2.2rem; color: var(--texto); }
+
 /* =========================================================
    6. Tablet y celular
    ========================================================= */
@@ -755,4 +814,16 @@ code { background: #eaeef6; padding: 0.05rem 0.35rem; border-radius: 4px; font-s
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+@media (max-width: 720px) {
+  .form-invitar .dos-columnas { grid-template-columns: 1fr; }
+  .lista-usuarios li { flex-direction: column; align-items: flex-start; }
+  .lista-usuarios .mov-derecha { justify-content: flex-start; }
+  .resumen-importar .pestanas { grid-template-columns: 1fr 1fr; }
+  .tabla-importar { max-height: none; flex-shrink: 0; }
+}
+
+@media (max-width: 720px) {
+  .solo-movil { display: inline; }
 }

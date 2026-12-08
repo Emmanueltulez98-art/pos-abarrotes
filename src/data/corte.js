@@ -29,6 +29,8 @@ function aCorte(r) {
     retiro: n(r.retiro),
     conteo: r.conteo || null,
     notas: r.notas || '',
+    anulado: !!r.anulado_en,
+    motivoAnulacion: r.motivo_anulacion || '',
   }
 }
 
@@ -47,6 +49,13 @@ export async function obtenerResumenCaja() {
     salidas: n(data.salidas),
     esperado: n(data.esperado),
   }
+}
+
+// Desde cuándo está abierta la caja (lo usa el cajero, que no ve el resumen)
+export async function obtenerCajaAbiertaDesde() {
+  const { data, error } = await supabase.rpc('caja_abierta_desde', { t: tiendaId() })
+  if (error) throw new Error(mensaje(error))
+  return data
 }
 
 // Entradas y salidas de efectivo desde una fecha (las de la caja abierta)
@@ -98,4 +107,13 @@ export async function obtenerCortes() {
     .range(0, 199)
   if (error) throw new Error(mensaje(error))
   return data.map(aCorte)
+}
+
+// Anula el último corte: la caja se vuelve a abrir para contar de nuevo
+export async function anularCorte(id, motivo) {
+  const { error } = await supabase.rpc('anular_corte', { p_corte: id, p_motivo: motivo })
+  if (error) {
+    if (/anular_corte/i.test(error.message)) throw new Error('Falta correr el archivo 07_usuarios.sql en Supabase.')
+    throw new Error(mensaje(error))
+  }
 }
