@@ -13,6 +13,8 @@ import Corte from './pages/Corte.jsx'
 import MiTienda from './pages/MiTienda.jsx'
 import Usuarios, { Invitaciones } from './pages/Usuarios.jsx'
 import Icono from './components/Icono.jsx'
+import { usarEquipo, equipoVigente, soltarEquipo } from './data/equipo.js'
+import OtroEquipo from './pages/OtroEquipo.jsx'
 import Planes, { ConfirmandoPago, Bloqueado } from './pages/Planes.jsx'
 import { obtenerSuscripcion, estaActiva, abrirPortal } from './data/suscripcion.js'
 
@@ -34,6 +36,7 @@ export default function App() {
   const [recuperando, setRecuperando] = useState(false) // true al abrir el enlace de recuperación
   const [suscripcion, setSuscripcion] = useState(null)
   const [verPlanes, setVerPlanes] = useState(false) // false, true (renovar) o 'cambio' (cambiar de plan)
+  const [equipos, setEquipos] = useState(null) // { limite, otras } cuando la cuenta ya está abierta en otro equipo
   const [excedida, setExcedida] = useState(false) // cajero de una tienda con más cajas de las de su plan
   const [confirmandoPago, setConfirmandoPago] = useState(false)
   const [verMiTienda, setVerMiTienda] = useState(false)
@@ -65,11 +68,44 @@ export default function App() {
       return
     }
     setEstado('cargando')
-    cargarAcceso().catch((e) => {
+    entrarEnEsteEquipo().catch((e) => {
       setError(e.message)
       setEstado('error')
     })
   }, [usuarioId, sesionConocida])
+
+  // Primero se revisa que la cuenta pueda usarse en este equipo; luego se carga la tienda
+  async function entrarEnEsteEquipo({ forzar = false } = {}) {
+    const r = await usarEquipo({ forzar })
+    if (!r.ok) {
+      setEquipos(r)
+      setEstado('otro-equipo')
+      return
+    }
+    setEquipos(null)
+    await cargarAcceso()
+  }
+
+  // Mientras se usa la app, cada minuto (y al volver a la ventana) se revisa que este equipo
+  // siga autorizado. Si la cuenta se abrió en otro equipo, aquí se cierra.
+  useEffect(() => {
+    if (estado !== 'listo') return
+    let activo = true
+    const revisar = async () => {
+      if (document.visibilityState === 'hidden') return
+      const vigente = await equipoVigente()
+      if (activo && !vigente) setEstado('fuera')
+    }
+    const intervalo = setInterval(revisar, 60000)
+    document.addEventListener('visibilitychange', revisar)
+    window.addEventListener('focus', revisar)
+    return () => {
+      activo = false
+      clearInterval(intervalo)
+      document.removeEventListener('visibilitychange', revisar)
+      window.removeEventListener('focus', revisar)
+    }
+  }, [estado])
 
   // Tienda propia (dueño), tienda donde es cajero, o invitaciones pendientes
   async function cargarAcceso() {
@@ -150,7 +186,10 @@ export default function App() {
     }
   }
 
-  const salir = () => supabase.auth.signOut()
+  const salir = async () => {
+    await soltarEquipo()
+    await supabase.auth.signOut({ scope: 'local' })
+  }
 
   if (estado === 'sin-config') {
     const enLinea = window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1'
@@ -203,6 +242,28 @@ export default function App() {
     )
   }
   if (estado === 'acceso') return <Acceso />
+  if (estado === 'otro-equipo' || estado === 'fuera') {
+    return (
+      <OtroEquipo
+        fuera={estado === 'fuera'}
+        limite={equipos?.limite || (rol === 'dueno' ? 2 : 1)}
+        otras={equipos?.otras || []}
+        alUsarAqui={async () => {
+          if (estado === 'fuera') {
+            await usarEquipo({ forzar: true })
+            window.location.reload() // vuelve a cargar todo desde cero en este equipo
+            return
+          }
+          setEstado('cargando')
+          await entrarEnEsteEquipo({ forzar: true })
+        }}
+        alSalir={async () => {
+          // Si quedó fuera, su sesión ya no cuenta: solo se cierra aquí
+          await supabase.auth.signOut({ scope: 'local' })
+        }}
+      />
+    )
+  }
   if (estado === 'crear-tienda') return <CrearTienda alCrear={alCrearTienda} alSalir={salir} />
   if (estado === 'invitaciones') {
     return (
