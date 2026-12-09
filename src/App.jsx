@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase, configurado, diagnostico } from './lib/supabase.js'
-import { setTienda } from './data/sesion.js'
+import { setTienda, setUsuario } from './data/sesion.js'
 import { obtenerAcceso, crearTienda } from './data/tienda.js'
 import { aceptarInvitacion, rechazarInvitacion } from './data/usuarios.js'
 import Acceso, { CrearTienda, NuevaContrasena } from './pages/Acceso.jsx'
@@ -109,6 +109,7 @@ export default function App() {
 
   // Tienda propia (dueño), tienda donde es cajero, o invitaciones pendientes
   async function cargarAcceso() {
+    setUsuario(usuarioId)
     const a = await obtenerAcceso()
     if (a.tienda && a.rol) {
       setTienda(a.tienda, a.rol)

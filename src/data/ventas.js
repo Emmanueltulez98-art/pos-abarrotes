@@ -2,21 +2,70 @@
 import { supabase } from '../lib/supabase.js'
 import { tiendaId } from './sesion.js'
 
-// Fila de la base de datos (con sus partidas) -> objeto que usa la app
+// Fila de la base de datos (con sus partidas) -> objeto que usa la app.
+// "total" y "partidas" ya vienen sin lo devuelto; "partidasOriginales" trae todo lo que se vendió.
 function aVenta(r) {
+  const originales = (r.venta_partidas || []).map((p) => ({
+    id: p.id,
+    productoId: p.producto_id,
+    nombre: p.nombre,
+    unidad: p.unidad,
+    precio: Number(p.precio),
+    cantidad: Number(p.cantidad),
+    importe: Number(p.importe),
+    devuelto: Number(p.devuelto || 0),
+    importeDevuelto: Number(p.importe_devuelto || 0),
+  }))
   return {
     id: r.id,
     folio: r.folio,
     fecha: r.fecha,
-    total: Number(r.total),
+    total: Number(r.total) - Number(r.devuelto || 0),
+    totalOriginal: Number(r.total),
+    devuelto: Number(r.devuelto || 0),
+    cancelada: !!r.cancelada,
     metodoPago: r.metodo_pago,
     pago: Number(r.pago),
     cambio: Number(r.cambio),
     demo: r.demo,
     clienteId: r.cliente_id || null,
     usuarioId: r.usuario_id || null,
-    partidas: (r.venta_partidas || []).map((p) => ({
-      productoId: p.producto_id,
+    partidasOriginales: originales,
+    partidas: originales
+      .filter((p) => p.cantidad - p.devuelto > 0.0005)
+      .map((p) => ({ ...p, cantidad: p.cantidad - p.devuelto, importe: p.importe - p.importeDevuelto })),
+  }
+}
+
+// Una venta con sus partidas (para devolver productos)
+export async function obtenerVenta(id) {
+  const { data, error } = await supabase.from('ventas').select('*, venta_partidas(*)').eq('id', id).single()
+  if (error) throw new Error(error.message)
+  return aVenta(data)
+}
+
+// Devuelve productos de una venta (o la cancela completa). partidas: [{ partidaId, cantidad }]
+export async function devolverVenta(ventaId, partidas, motivo) {
+  const { data, error } = await supabase.rpc('devolver_venta', {
+    p_venta: ventaId,
+    p_partidas: partidas,
+    p_motivo: motivo,
+  })
+  if (error) {
+    if (/devolver_venta/i.test(error.message)) throw new Error('Falta correr el archivo 10_devoluciones.sql en Supabase.')
+    throw new Error(error.message)
+  }
+  return {
+    id: data.id,
+    folio: data.folio,
+    ventaFolio: data.venta_folio,
+    fecha: data.fecha,
+    total: Number(data.total),
+    efectivo: Number(data.efectivo),
+    credito: Number(data.credito),
+    motivo: data.motivo,
+    completa: !!data.completa,
+    partidas: (data.partidas || []).map((p) => ({
       nombre: p.nombre,
       unidad: p.unidad,
       precio: Number(p.precio),

@@ -6,6 +6,7 @@ import { obtenerVentas } from '../data/ventas.js'
 import { obtenerAbonos } from '../data/fiado.js'
 import { cargarDatosDemo, borrarDatosDemo } from '../data/demo.js'
 import { nombresUsuarios } from '../data/usuarios.js'
+import DevolverVenta from '../components/DevolverVenta.jsx'
 
 const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })
 const dineroCorto = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 })
@@ -41,6 +42,7 @@ export default function Reportes({ soloConsulta = false }) {
   const [periodo, setPeriodo] = useState('hoy')
   const [abierta, setAbierta] = useState(null)
   const [cajeros, setCajeros] = useState({}) // user_id -> nombre
+  const [devolviendo, setDevolviendo] = useState(null)
   const [mensaje, setMensaje] = useState('')
 
   const [cargando, setCargando] = useState(false)
@@ -71,12 +73,14 @@ export default function Reportes({ soloConsulta = false }) {
   const unDia = periodo === 'hoy' || periodo === 'ayer'
 
   const datos = useMemo(() => {
-    const delPeriodo = ventas
+    const lista = ventas
       .filter((v) => {
         const f = new Date(v.fecha)
         return f >= inicio && f < fin
       })
       .sort((a, b) => b.fecha.localeCompare(a.fecha))
+    // Para los números no cuentan las ventas canceladas (y las demás ya vienen sin lo devuelto)
+    const delPeriodo = lista.filter((v) => !v.cancelada)
 
     const total = delPeriodo.reduce((s, v) => s + v.total, 0)
     const articulos = delPeriodo.reduce(
@@ -129,7 +133,7 @@ export default function Reportes({ soloConsulta = false }) {
       .map(([nombre, importe]) => ({ nombre, importe }))
       .sort((a, b) => b.importe - a.importe)
 
-    return { delPeriodo, total, articulos, serie, top, categorias }
+    return { lista, delPeriodo, total, articulos, serie, top, categorias }
   }, [ventas, productos, periodo]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const porSurtir = productos
@@ -273,7 +277,7 @@ export default function Reportes({ soloConsulta = false }) {
 
         <div className="tarjeta">
           <h3>Ventas del periodo</h3>
-          {numVentas === 0 ? (
+          {datos.lista.length === 0 ? (
             <p className="sub">Sin ventas en este periodo.</p>
           ) : (
             <>
@@ -282,16 +286,31 @@ export default function Reportes({ soloConsulta = false }) {
                   <tr><th>Folio</th><th>Fecha</th><th className="num">Total</th></tr>
                 </thead>
                 <tbody>
-                  {datos.delPeriodo.slice(0, 30).map((v) => (
-                    <FilaVenta key={v.id} venta={v} cajero={cajeros[v.usuarioId]} abierta={abierta === v.id} alternar={() => setAbierta(abierta === v.id ? null : v.id)} />
+                  {datos.lista.slice(0, 30).map((v) => (
+                    <FilaVenta
+                      key={v.id}
+                      venta={v}
+                      cajero={cajeros[v.usuarioId]}
+                      abierta={abierta === v.id}
+                      alternar={() => setAbierta(abierta === v.id ? null : v.id)}
+                      alDevolver={soloConsulta ? null : () => setDevolviendo(v)}
+                    />
                   ))}
                 </tbody>
               </table>
-              {numVentas > 30 && <p className="sub">Mostrando las 30 más recientes de {numVentas}.</p>}
+              {datos.lista.length > 30 && <p className="sub">Mostrando las 30 más recientes de {datos.lista.length}.</p>}
             </>
           )}
         </div>
       </div>
+
+      {devolviendo && (
+        <DevolverVenta
+          venta={devolviendo}
+          alTerminar={() => recargar()}
+          alCerrar={() => setDevolviendo(null)}
+        />
+      )}
 
       {!soloConsulta && (
       <div className="tarjeta pruebas">
@@ -312,25 +331,40 @@ export default function Reportes({ soloConsulta = false }) {
 }
 
 // Fila de venta que se expande para ver el detalle del ticket
-function FilaVenta({ venta, cajero, abierta, alternar }) {
+function FilaVenta({ venta, cajero, abierta, alternar, alDevolver }) {
   const f = new Date(venta.fecha)
   return (
     <>
-      <tr className="clicable" onClick={alternar}>
+      <tr className={`clicable${venta.cancelada ? ' fila-anulada' : ''}`} onClick={alternar}>
         <td className="codigo">#{String(venta.folio).padStart(5, '0')}</td>
         <td>
           {f.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}{' '}
           {f.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}
         </td>
-        <td className="num">{dinero.format(venta.total)}</td>
+        <td className="num">
+          {venta.cancelada ? (
+            <span className="estado anulado">Cancelada</span>
+          ) : (
+            <>
+              {dinero.format(venta.total)}
+              {venta.devuelto > 0 && <div className="unidad">devuelto {dinero.format(venta.devuelto)}</div>}
+            </>
+          )}
+        </td>
       </tr>
       {abierta && (
         <tr className="detalle">
           <td colSpan={3}>
-            {venta.partidas.map((p, i) => (
+            {venta.partidasOriginales.map((p, i) => (
               <div key={i} className="linea-ticket">
                 <span>
                   {p.unidad === 'kg' ? formatoKg(p.cantidad) : `${p.cantidad} ×`} {p.nombre}
+                  {p.devuelto > 0 && (
+                    <span className="devuelto-linea">
+                      {' '}
+                      · devuelto {p.unidad === 'kg' ? formatoKg(p.devuelto) : p.devuelto}
+                    </span>
+                  )}
                 </span>
                 <span>{dinero.format(p.importe)}</span>
               </div>
@@ -346,15 +380,28 @@ function FilaVenta({ venta, cajero, abierta, alternar }) {
               )}
             </div>
             {cajero && <div className="linea-ticket sub">Atendió: {cajero}</div>}
-            <button
-              className="reimprimir"
-              onClick={(e) => {
-                e.stopPropagation()
-                imprimir(<TicketVenta venta={venta} reimpresion />)
-              }}
-            >
-              Reimprimir ticket
-            </button>
+            <div className="acciones-venta">
+              <button
+                className="reimprimir"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  imprimir(<TicketVenta venta={venta} reimpresion />)
+                }}
+              >
+                Reimprimir ticket
+              </button>
+              {alDevolver && !venta.cancelada && (
+                <button
+                  className="reimprimir texto-peligro"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    alDevolver()
+                  }}
+                >
+                  Devolver o cancelar
+                </button>
+              )}
+            </div>
           </td>
         </tr>
       )}

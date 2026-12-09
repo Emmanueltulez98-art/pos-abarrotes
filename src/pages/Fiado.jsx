@@ -330,7 +330,7 @@ export default function Fiado() {
                   {movimientos.map((m) => (
                     <li key={m.id}>
                       <div>
-                        <div>{m.tipo === 'cargo' ? m.nota || 'Venta fiada' : `Abono${m.nota ? ` · ${m.nota}` : ''}`}</div>
+                        <div>{m.tipo === 'cargo' ? m.nota || 'Venta fiada' : m.tipo === 'devolucion' ? m.nota || 'Devolución' : `Abono${m.nota ? ` · ${m.nota}` : ''}`}</div>
                         <div className="unidad">{fechaHora(m.fecha)}</div>
                       </div>
                       <strong className={m.tipo === 'cargo' ? 'monto-cargo' : 'monto-abono'}>

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { obtenerProductos, guardarProducto } from '../data/productos.js'
-import { registrarVenta } from '../data/ventas.js'
+import { registrarVenta, obtenerVenta } from '../data/ventas.js'
+import VentasRecientes from '../components/VentasRecientes.jsx'
+import DevolverVenta from '../components/DevolverVenta.jsx'
 import { nombreTienda, esDueno } from '../data/sesion.js'
 import { imprimir } from '../components/Impresion.jsx'
 import { TicketVenta } from '../components/Tickets.jsx'
@@ -46,6 +48,8 @@ export default function Caja() {
   const [ticket, setTicket] = useState(null)
   const [guardando, setGuardando] = useState(false)
   const [nuevo, setNuevo] = useState(null) // alta rápida: { codigo, nombre, precio, unidad }
+  const [verDevoluciones, setVerDevoluciones] = useState(false)
+  const [devolviendo, setDevolviendo] = useState(null) // venta recién cobrada que se va a cancelar
   const [errorNuevo, setErrorNuevo] = useState('')
   const entradaRef = useRef(null)
 
@@ -354,7 +358,12 @@ export default function Caja() {
         {aviso && <p className="error">{aviso}</p>}
 
         {carrito.length === 0 ? (
-          <div className="vacio">Escanea un producto para empezar la venta.</div>
+          <div className="vacio">
+            Escanea un producto para empezar la venta.
+            <button type="button" className="enlace" onClick={() => setVerDevoluciones(true)}>
+              ¿Cobraste mal o te regresaron algo? Cancelar o devolver una venta
+            </button>
+          </div>
         ) : (
           <table className="tabla tarjetas">
             <thead>
@@ -427,6 +436,28 @@ export default function Caja() {
           Cancelar venta
         </button>
       </aside>
+
+      {verDevoluciones && (
+        <VentasRecientes
+          alCambiar={() => obtenerProductos().then(setProductos)}
+          alCerrar={() => {
+            setVerDevoluciones(false)
+            enfocar()
+          }}
+        />
+      )}
+
+      {devolviendo && (
+        <DevolverVenta
+          venta={devolviendo}
+          clienteNombre={ticket?.clienteNombre}
+          alTerminar={() => obtenerProductos().then(setProductos)}
+          alCerrar={() => {
+            setDevolviendo(null)
+            nuevaVenta()
+          }}
+        />
+      )}
 
       {/* Alta rápida: código que no existe (solo el dueño) */}
       {nuevo && (
@@ -719,7 +750,7 @@ export default function Caja() {
       )}
 
       {/* Ticket */}
-      {ticket && (
+      {ticket && !devolviendo && (
         <div className="fondo">
           <div className="ventana ticket">
             <div className="centro">
@@ -767,6 +798,19 @@ export default function Caja() {
                 Nueva venta
               </button>
             </div>
+            <button
+              type="button"
+              className="enlace centro"
+              onClick={async () => {
+                try {
+                  setDevolviendo(await obtenerVenta(ticket.id))
+                } catch (e) {
+                  window.alert(`No se pudo abrir la venta: ${e.message}`)
+                }
+              }}
+            >
+              ¿Se cobró mal? Cancelar esta venta
+            </button>
           </div>
         </div>
       )}

@@ -1,6 +1,16 @@
 // Guarda la tienda con la que se está trabajando en este momento
 let tienda = null
 let rol = 'dueno' // 'dueno' o 'cajero'
+let usuario = null
+
+// Quién inició sesión (para saber cuáles ventas son suyas)
+export function setUsuario(id) {
+  usuario = id
+}
+
+export function usuarioId() {
+  return usuario
+}
 
 export function setTienda(t, r = 'dueno') {
   tienda = t

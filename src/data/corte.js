@@ -22,6 +22,7 @@ function aCorte(r) {
     abonos: n(r.abonos),
     entradas: n(r.entradas),
     salidas: n(r.salidas),
+    devoluciones: n(r.devoluciones),
     esperado: n(r.esperado),
     contado: n(r.contado),
     diferencia: n(r.diferencia),
@@ -47,6 +48,7 @@ export async function obtenerResumenCaja() {
     abonos: n(data.abonos),
     entradas: n(data.entradas),
     salidas: n(data.salidas),
+    devoluciones: n(data.devoluciones),
     esperado: n(data.esperado),
   }
 }

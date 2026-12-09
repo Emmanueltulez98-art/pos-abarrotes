@@ -77,6 +77,12 @@ function Desglose({ datos }) {
         <span>Salidas de efectivo</span>
         <strong className="texto-peligro">− {dinero.format(datos.salidas)}</strong>
       </li>
+      {datos.devoluciones > 0 && (
+        <li>
+          <span>Devoluciones a clientes</span>
+          <strong className="texto-peligro">− {dinero.format(datos.devoluciones)}</strong>
+        </li>
+      )}
       <li className="desglose-total">
         <span>Debe haber en caja</span>
         <strong>{dinero.format(datos.esperado)}</strong>

@@ -119,6 +119,7 @@ export function TicketCorte({ corte }) {
       <Linea izq="+ Abonos fiado" der={dinero.format(corte.abonos)} />
       <Linea izq="+ Entradas" der={dinero.format(corte.entradas)} />
       <Linea izq="- Salidas" der={dinero.format(corte.salidas)} />
+      {corte.devoluciones > 0 && <Linea izq="- Devoluciones" der={dinero.format(corte.devoluciones)} />}
       <Linea izq="DEBE HABER" der={dinero.format(corte.esperado)} fuerte />
       <Linea izq="SE CONTÓ" der={dinero.format(corte.contado)} fuerte />
       <div className="tk-centro tk-fuerte tk-resultado">{resultado(corte.diferencia)}</div>
@@ -161,13 +162,41 @@ export function EstadoCuenta({ cliente, movimientos }) {
       {lista.map((m) => (
         <Linea
           key={m.id}
-          izq={`${fecha(m.fecha)} ${m.tipo === 'cargo' ? 'Compra' : 'Abono'}`}
+          izq={`${fecha(m.fecha)} ${m.tipo === 'cargo' ? 'Compra' : m.tipo === 'devolucion' ? 'Devolución' : 'Abono'}`}
           der={`${m.tipo === 'cargo' ? '+' : '-'}${dinero.format(m.monto)}`}
         />
       ))}
       {movimientos.length > lista.length && <div className="tk-centro">(solo los últimos {lista.length})</div>}
       <Corte />
       <Linea izq="SALDO A PAGAR" der={dinero.format(cliente.saldo)} fuerte />
+      <Corte />
+      <Pie mensaje={false} />
+    </div>
+  )
+}
+
+// Comprobante de devolución o cancelación (para el cliente o para el archivo)
+export function TicketDevolucion({ devolucion }) {
+  const d = devolucion
+  return (
+    <div className="tk">
+      <Encabezado titulo={d.completa ? 'VENTA CANCELADA' : 'DEVOLUCIÓN'} subtitulo={`#${folio(d.folio)} · Venta #${folio(d.ventaFolio)}`} />
+      <div className="tk-centro">{fechaHora(d.fecha)}</div>
+      <Corte />
+      {d.partidas.map((p, i) => (
+        <div key={i}>
+          <div>{p.nombre}</div>
+          <Linea
+            izq={p.unidad === 'kg' ? formatoKg(p.cantidad) : `${Number(p.cantidad)} x ${dinero.format(p.precio)}`}
+            der={dinero.format(p.importe)}
+          />
+        </div>
+      ))}
+      <Corte />
+      <Linea izq="TOTAL DEVUELTO" der={dinero.format(d.total)} fuerte />
+      {d.credito > 0 && <Linea izq="Descontado de su cuenta" der={dinero.format(d.credito)} />}
+      {d.efectivo > 0 && <Linea izq="Entregado en efectivo" der={dinero.format(d.efectivo)} />}
+      <div>Motivo: {d.motivo}</div>
       <Corte />
       <Pie mensaje={false} />
     </div>

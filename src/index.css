@@ -590,6 +590,44 @@ a.boton.dorado:hover { background: var(--orbita-hover); }
 .form-anular label { display: flex; flex-direction: column; gap: 0.35rem; font-weight: 600; font-size: 0.88rem; }
 .form-anular .sub { margin: 0; font-size: 0.82rem; }
 
+/* ---------- Devoluciones ---------- */
+.vacio .enlace { display: block; margin: 0.9rem auto 0; font-size: 0.85rem; }
+.ventana.devolver { max-width: 640px; }
+.lineas-devolver { display: flex; flex-direction: column; border: 1px solid var(--borde); border-radius: var(--radio); }
+.encabezado-lineas { display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 1rem; border-bottom: 1px solid var(--borde); font-weight: 600; font-size: 0.88rem; }
+.linea-devolver { display: grid; grid-template-columns: 1fr auto 6.5rem; gap: 1rem; align-items: center; padding: 0.7rem 1rem; border-bottom: 1px solid var(--borde); }
+.linea-devolver:last-child { border-bottom: none; }
+.linea-devolver.elegida { background: var(--peligro-suave); }
+.linea-info { display: flex; flex-direction: column; min-width: 0; }
+.linea-info .unidad { font-size: 0.8rem; }
+.linea-importe { text-align: right; font-variant-numeric: tabular-nums; }
+.paso { display: flex; align-items: center; gap: 0.5rem; }
+.paso button { width: 2.2rem; height: 2.2rem; padding: 0; font-size: 1.2rem; }
+.paso span { min-width: 3.6rem; text-align: center; font-weight: 700; }
+.paso small { font-weight: 400; color: var(--suave); }
+.cantidad-kg { display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; color: var(--suave); }
+.cantidad-kg input { width: 6rem; }
+.motivo-devolver { display: flex; flex-direction: column; gap: 0.5rem; }
+.motivo-devolver > span { font-weight: 600; font-size: 0.88rem; }
+.ventana .atajos button.activo, .atajos button.activo { background: var(--primario); color: #fff; border-color: var(--primario); }
+.resumen-devolver { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0.25rem 1rem; padding: 0.9rem 1rem; border-radius: var(--radio); background: #f5f7fc; }
+.resumen-devolver strong { font-family: var(--fuente-titulos); font-size: 1.5rem; }
+.resumen-devolver .sub { grid-column: 1 / -1; margin: 0; font-size: 0.82rem; }
+.devolucion-hecha h2 { text-align: center; }
+.entregar { display: flex; flex-direction: column; align-items: center; padding: 1rem; border-radius: var(--radio); background: var(--peligro-suave); color: var(--peligro); }
+.entregar strong { font-family: var(--fuente-titulos); font-size: 2.4rem; line-height: 1.1; }
+.ventana.ventas-recientes { max-width: 560px; }
+.lista-ventas { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow: auto; border: 1px solid var(--borde); border-radius: var(--radio); }
+.lista-ventas li + li { border-top: 1px solid var(--borde); }
+.lista-ventas button { width: 100%; display: grid; grid-template-columns: 5.2rem 1fr auto; gap: 0.75rem; align-items: center; text-align: left; padding: 0.75rem 1rem; border: none; border-radius: 0; background: transparent; font-weight: 400; }
+.lista-ventas button:hover:not(:disabled) { background: var(--primario-suave); }
+.lista-ventas button:disabled { opacity: 0.6; cursor: default; }
+.lista-ventas .num { font-weight: 700; }
+.lista-ventas small { font-weight: 400; color: var(--suave); }
+.acciones-venta { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.devuelto-linea { color: var(--peligro); font-size: 0.85em; }
+.ventana.ticket > .enlace.centro { align-self: center; font-size: 0.85rem; }
+
 /* ---------- Importar productos desde Excel ---------- */
 .ventana.importar { max-width: 860px; }
 .pasos-importar { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; }
@@ -839,4 +877,12 @@ a.boton.dorado:hover { background: var(--orbita-hover); }
 
 @media (max-width: 720px) {
   .solo-movil { display: inline; }
+}
+
+@media (max-width: 720px) {
+  .linea-devolver { grid-template-columns: 1fr auto; }
+  .linea-devolver .linea-importe { grid-column: 1 / -1; text-align: left; }
+  .linea-devolver:not(.elegida) .linea-importe { display: none; }
+  .lista-ventas button { grid-template-columns: 4.6rem 1fr; }
+  .lista-ventas .num { grid-column: 1 / -1; }
 }
