@@ -620,6 +620,28 @@ a.boton.dorado:hover { background: var(--orbita-hover); }
   .aviso-conexion { top: 0.5rem; font-size: 0.85rem; }
 }
 
+/* ---------- Guía de inicio rápido ---------- */
+.progreso-guia { display: flex; flex-direction: column; gap: 0.4rem; min-width: 200px; font-size: 0.88rem; font-weight: 600; color: var(--suave); }
+.videos-guia { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.1rem; }
+.tarjeta-video { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; text-align: left; background: var(--tarjeta); border: 1px solid var(--borde); border-radius: var(--radio); overflow: hidden; box-shadow: var(--sombra); font-weight: 400; }
+.tarjeta-video:hover:not(:disabled) { border-color: var(--primario); background: var(--tarjeta); }
+.miniatura { position: relative; display: block; aspect-ratio: 16 / 9; background: var(--noche); }
+.miniatura img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.boton-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 52px; height: 52px; border-radius: 50%; background: var(--primario); color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(14, 27, 61, 0.35); }
+.tarjeta-video:hover .boton-play { transform: translate(-50%, -50%) scale(1.06); }
+.duracion { position: absolute; right: 0.5rem; bottom: 0.5rem; padding: 0.15rem 0.45rem; border-radius: 6px; background: rgba(14, 27, 61, 0.85); color: #fff; font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.info-video { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.85rem 1rem 1rem; }
+.info-video strong { font-size: 0.98rem; }
+.info-video .sub { font-size: 0.86rem; }
+.visto { margin-top: 0.2rem; font-size: 0.8rem; font-weight: 700; color: var(--ok); }
+.ayuda-guia { margin-top: 1.6rem; }
+.ventana.ventana-video { max-width: 960px; width: calc(100% - 2rem); gap: 0.8rem; }
+.titulo-video { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.titulo-video h2 { margin: 0; }
+.ventana-video video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; display: block; }
+.siguiente-video { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.aviso-guia .botones-aviso { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
 /* ---------- Devoluciones ---------- */
 .vacio .enlace { display: block; margin: 0.9rem auto 0; font-size: 0.85rem; }
 .ventana.devolver { max-width: 640px; }
@@ -915,4 +937,9 @@ a.boton.dorado:hover { background: var(--orbita-hover); }
   .linea-devolver:not(.elegida) .linea-importe { display: none; }
   .lista-ventas button { grid-template-columns: 4.6rem 1fr; }
   .lista-ventas .num { grid-column: 1 / -1; }
+}
+
+@media (max-width: 720px) {
+  .nav-inferior .nav-guia { display: none; }
+  .progreso-guia { width: 100%; }
 }

@@ -13,6 +13,7 @@ import Corte from './pages/Corte.jsx'
 import MiTienda from './pages/MiTienda.jsx'
 import Usuarios, { Invitaciones } from './pages/Usuarios.jsx'
 import Icono from './components/Icono.jsx'
+import Guia, { leerVistos } from './pages/Guia.jsx'
 import { usarEquipo, equipoVigente, soltarEquipo } from './data/equipo.js'
 import OtroEquipo from './pages/OtroEquipo.jsx'
 import Planes, { ConfirmandoPago, Bloqueado } from './pages/Planes.jsx'
@@ -25,6 +26,7 @@ const SECCIONES = [
   { id: 'fiado', nombre: 'Fiado' },
   { id: 'corte', nombre: 'Corte' },
   { id: 'reportes', nombre: 'Reportes', soloDueno: true },
+  { id: 'guia', nombre: 'Guía' },
 ] // el id también es el nombre del ícono
 
 export default function App() {
@@ -33,6 +35,7 @@ export default function App() {
   const [tienda, setTiendaActual] = useState(null)
   const [error, setError] = useState('')
   const [seccion, setSeccion] = useState('caja')
+  const [avisoGuiaCerrado, setAvisoGuiaCerrado] = useState(false)
   const [recuperando, setRecuperando] = useState(false) // true al abrir el enlace de recuperación
   const [suscripcion, setSuscripcion] = useState(null)
   const [verPlanes, setVerPlanes] = useState(false) // false, true (renovar) o 'cambio' (cambiar de plan)
@@ -350,10 +353,33 @@ export default function App() {
     ? new Date(suscripcion.periodoFin).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })
     : ''
 
+  // Aviso de la guía: solo mientras no haya visto ningún video ni lo haya cerrado
+  const claveAvisoGuia = `orbe-guia-aviso-${sesion?.user?.id || ''}`
+  let avisoGuiaGuardado = false
+  try {
+    avisoGuiaGuardado = window.localStorage.getItem(claveAvisoGuia) === 'cerrado'
+  } catch {
+    /* sin almacenamiento */
+  }
+  const mostrarAvisoGuia = !avisoGuiaCerrado && !avisoGuiaGuardado && leerVistos().length === 0
+  function cerrarAvisoGuia() {
+    try {
+      window.localStorage.setItem(claveAvisoGuia, 'cerrado')
+    } catch {
+      /* sin almacenamiento */
+    }
+    setAvisoGuiaCerrado(true)
+  }
+  function irAGuia() {
+    cerrarAvisoGuia()
+    setSeccion('guia')
+    window.scrollTo(0, 0)
+  }
+
   const botonesNav = SECCIONES.filter((s) => esDueno || !s.soloDueno).map((s) => (
     <button
       key={s.id}
-      className={seccion === s.id ? 'activo' : ''}
+      className={`${seccion === s.id ? 'activo' : ''}${s.id === 'guia' ? ' nav-guia' : ''}`}
       onClick={() => {
         setSeccion(s.id)
         window.scrollTo(0, 0)
@@ -399,6 +425,9 @@ export default function App() {
           <span className="solo-escritorio correo-usuario">
             {esDueno ? sesion?.user?.email : `${nombreUsuario || sesion?.user?.email} · Cajero`}
           </span>
+          <button className="solo-movil" onClick={() => irAGuia()} title="Guía">
+            <Icono nombre="guia" tam={18} />
+          </button>
           <button onClick={salir} title="Salir">
             <Icono nombre="salir" tam={18} />
             <span className="solo-escritorio">Salir</span>
@@ -445,6 +474,20 @@ export default function App() {
             <button onClick={administrarSuscripcion}>Reactivar</button>
           </div>
         )}
+        {mostrarAvisoGuia && seccion !== 'guia' && (
+          <div className="aviso-suscripcion suave aviso-guia">
+            <p>
+              <strong>¿Primera vez en Orbe Tienda?</strong> Mira la guía de inicio rápido: videos de menos de un minuto
+              para aprender lo básico.
+            </p>
+            <div className="botones-aviso">
+              <button className="primario" onClick={() => irAGuia()}>
+                Ver la guía
+              </button>
+              <button onClick={cerrarAvisoGuia}>Ahora no</button>
+            </div>
+          </div>
+        )}
         {seccion === 'caja' &&
           (soloConsulta ? <Bloqueado seccion="caja" alRenovar={esDueno ? renovar : null} /> : <Caja />)}
         {seccion === 'productos' && <Productos soloConsulta={soloConsulta || !esDueno} />}
@@ -453,6 +496,7 @@ export default function App() {
         {seccion === 'fiado' && <Fiado />}
         {seccion === 'corte' && <Corte soloConsulta={soloConsulta} />}
         {seccion === 'reportes' && esDueno && <Reportes soloConsulta={soloConsulta} />}
+        {seccion === 'guia' && <Guia esDueno={esDueno} />}
       </main>
 
       <nav className="nav-inferior">{botonesNav}</nav>
