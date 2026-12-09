@@ -10,6 +10,7 @@ import DevolverVenta from '../components/DevolverVenta.jsx'
 
 const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })
 const dineroCorto = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 })
+const porcentaje = (x) => `${Math.round(x * 100)}%`
 const formatoKg = (n) => `${Number(n).toLocaleString('es-MX', { maximumFractionDigits: 3 })} kg`
 
 const PERIODOS = [
@@ -21,6 +22,12 @@ const PERIODOS = [
 ]
 
 const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
+
+// Ganancia de un renglón ya sin lo devuelto (null si el producto no tenía costo al venderse)
+function gananciaDe(p) {
+  return p.costo === null || p.costo === undefined ? null : p.importe - p.costo * p.cantidad
+}
+const gananciaVenta = (v) => v.partidas.reduce((s, p) => s + (gananciaDe(p) ?? 0), 0)
 
 // Devuelve [inicio, fin) del periodo elegido
 function rango(id) {
@@ -43,6 +50,7 @@ export default function Reportes({ soloConsulta = false }) {
   const [abierta, setAbierta] = useState(null)
   const [cajeros, setCajeros] = useState({}) // user_id -> nombre
   const [devolviendo, setDevolviendo] = useState(null)
+  const [grafica, setGrafica] = useState('ventas') // 'ventas' o 'ganancia'
   const [mensaje, setMensaje] = useState('')
 
   const [cargando, setCargando] = useState(false)
@@ -92,19 +100,23 @@ export default function Reportes({ soloConsulta = false }) {
     let serie = []
     if (unDia) {
       const porHora = {}
+      const ganHora = {}
       for (const v of delPeriodo) {
         const h = new Date(v.fecha).getHours()
         porHora[h] = (porHora[h] || 0) + v.total
+        ganHora[h] = (ganHora[h] || 0) + gananciaVenta(v)
       }
       for (let h = 7; h <= 21; h++) {
-        serie.push({ etiqueta: `${h}h`, detalle: `${h}:00 – ${h}:59`, valor: porHora[h] || 0 })
+        serie.push({ etiqueta: `${h}h`, detalle: `${h}:00 – ${h}:59`, valor: porHora[h] || 0, ganancia: ganHora[h] || 0 })
       }
     } else {
       const porDia = {}
+      const ganDia = {}
       for (const v of delPeriodo) {
         const f = new Date(v.fecha)
         const clave = `${f.getFullYear()}-${f.getMonth()}-${f.getDate()}`
         porDia[clave] = (porDia[clave] || 0) + v.total
+        ganDia[clave] = (ganDia[clave] || 0) + gananciaVenta(v)
       }
       for (let d = new Date(inicio); d < fin; d.setDate(d.getDate() + 1)) {
         const clave = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
@@ -112,6 +124,7 @@ export default function Reportes({ soloConsulta = false }) {
           etiqueta: `${d.getDate()}`,
           detalle: `${DIAS[d.getDay()]} ${d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}`,
           valor: porDia[clave] || 0,
+          ganancia: ganDia[clave] || 0,
         })
       }
     }
@@ -119,6 +132,13 @@ export default function Reportes({ soloConsulta = false }) {
     // Productos más vendidos y ventas por categoría
     const porProducto = {}
     const porCategoria = {}
+    // Ganancias: solo cuentan los renglones con costo; lo demás se avisa aparte
+    const ganProducto = {}
+    const ganCategoria = {}
+    const sinCosto = {}
+    let costoVendido = 0
+    let ventasConCosto = 0
+    let ventasSinCosto = 0
     for (const v of delPeriodo) {
       for (const p of v.partidas) {
         const acum = (porProducto[p.productoId] ||= { nombre: p.nombre, unidad: p.unidad, cantidad: 0, importe: 0 })
@@ -126,14 +146,39 @@ export default function Reportes({ soloConsulta = false }) {
         acum.importe += p.importe
         const cat = productos.find((x) => x.id === p.productoId)?.categoria || 'Sin categoría'
         porCategoria[cat] = (porCategoria[cat] || 0) + p.importe
+
+        const g = gananciaDe(p)
+        if (g === null) {
+          ventasSinCosto += p.importe
+          sinCosto[p.productoId || p.nombre] = p.nombre
+          continue
+        }
+        costoVendido += p.importe - g
+        ventasConCosto += p.importe
+        const gp = (ganProducto[p.productoId || p.nombre] ||= { nombre: p.nombre, importe: 0, ganancia: 0 })
+        gp.importe += p.importe
+        gp.ganancia += g
+        const gc = (ganCategoria[cat] ||= { nombre: cat, importe: 0, ganancia: 0 })
+        gc.importe += p.importe
+        gc.ganancia += g
       }
+    }
+    const conMargen = (x) => ({ ...x, margen: x.importe ? x.ganancia / x.importe : 0 })
+    const ganancias = {
+      total: ventasConCosto - costoVendido,
+      costo: costoVendido,
+      margen: ventasConCosto ? (ventasConCosto - costoVendido) / ventasConCosto : 0,
+      ventasSinCosto,
+      sinCosto: Object.values(sinCosto).sort((a, b) => a.localeCompare(b, 'es')),
+      productos: Object.values(ganProducto).map(conMargen).sort((a, b) => b.ganancia - a.ganancia),
+      categorias: Object.values(ganCategoria).map(conMargen).sort((a, b) => b.ganancia - a.ganancia),
     }
     const top = Object.values(porProducto).sort((a, b) => b.importe - a.importe).slice(0, 10)
     const categorias = Object.entries(porCategoria)
       .map(([nombre, importe]) => ({ nombre, importe }))
       .sort((a, b) => b.importe - a.importe)
 
-    return { lista, delPeriodo, total, articulos, serie, top, categorias }
+    return { lista, delPeriodo, total, articulos, serie, top, categorias, ganancias }
   }, [ventas, productos, periodo]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const porSurtir = productos
@@ -145,6 +190,8 @@ export default function Reportes({ soloConsulta = false }) {
   const totalAbonos = abonos.reduce((s, a) => s + a.monto, 0)
   const efectivoEsperado = datos.total - ventasFiado + totalAbonos
   const promedio = numVentas ? datos.total / numVentas : 0
+  const gan = datos.ganancias
+  const hayCostos = gan.costo > 0 || gan.productos.length > 0
 
   async function alCargarDemo() {
     setMensaje('Cargando datos de prueba…')
@@ -198,23 +245,42 @@ export default function Reportes({ soloConsulta = false }) {
           </small>
         </div>
         <div className="kpi">
+          <span>Ganancia</span>
+          <strong className={gan.total < 0 ? 'negativo' : ''}>{hayCostos ? dinero.format(gan.total) : '—'}</strong>
+          <small>{hayCostos ? `Margen ${porcentaje(gan.margen)}` : 'Falta el costo de tus productos'}</small>
+        </div>
+        <div className="kpi">
           <span>Número de ventas</span>
           <strong>{numVentas}</strong>
+          <small>{datos.articulos.toLocaleString('es-MX')} artículos</small>
         </div>
         <div className="kpi">
           <span>Ticket promedio</span>
           <strong>{dinero.format(promedio)}</strong>
         </div>
-        <div className="kpi">
-          <span>Artículos vendidos</span>
-          <strong>{datos.articulos.toLocaleString('es-MX')}</strong>
-        </div>
       </div>
 
       <div className="tarjeta">
-        <h3>{unDia ? 'Ventas por hora' : 'Ventas por día'}</h3>
-        <Barras serie={datos.serie} mostrarCada={datos.serie.length > 15 ? 5 : 1} />
+        <div className="encabezado-grafica">
+          <h3>
+            {grafica === 'ganancia' ? 'Ganancia' : 'Ventas'} {unDia ? 'por hora' : 'por día'}
+          </h3>
+          <div className="periodos chica">
+            <button className={grafica === 'ventas' ? 'activo' : ''} onClick={() => setGrafica('ventas')}>
+              Ventas
+            </button>
+            <button className={grafica === 'ganancia' ? 'activo' : ''} onClick={() => setGrafica('ganancia')}>
+              Ganancia
+            </button>
+          </div>
+        </div>
+        <Barras
+          serie={grafica === 'ganancia' ? datos.serie.map((d) => ({ ...d, valor: Math.max(d.ganancia, 0) })) : datos.serie}
+          mostrarCada={datos.serie.length > 15 ? 5 : 1}
+        />
       </div>
+
+      <Ganancias gan={gan} hayCostos={hayCostos} hayVentas={numVentas > 0} />
 
       <div className="dos-columnas">
         <div className="tarjeta">
@@ -448,7 +514,7 @@ function BarrasHorizontales({ filas }) {
   return (
     <div className="ranking">
       {filas.map((f, i) => (
-        <div key={i} className="fila-ranking" title={`${f.nombre}: ${dinero.format(f.valor)} (${f.detalle})`}>
+        <div key={i} className="fila-ranking" title={`${f.nombre}: ${dinero.format(f.monto ?? f.valor)} (${f.detalle})`}>
           <div className="nombre-ranking">
             <span>{f.nombre}</span>
             <span className="unidad">{f.detalle}</span>
@@ -457,10 +523,65 @@ function BarrasHorizontales({ filas }) {
             <div className="pista-h">
               <div className="barra-h" style={{ width: `${(f.valor / max) * 100}%` }} />
             </div>
-            <strong>{dinero.format(f.valor)}</strong>
+            <strong className={f.monto < 0 ? 'negativo' : ''}>{dinero.format(f.monto ?? f.valor)}</strong>
           </div>
         </div>
       ))}
     </div>
+  )
+}
+
+// Ganancias del periodo: por producto y por categoría, y aviso de productos sin costo
+function Ganancias({ gan, hayCostos, hayVentas }) {
+  if (!hayVentas) return null
+  if (!hayCostos) {
+    return (
+      <div className="tarjeta ganancias-vacio">
+        <h3>Ganancias</h3>
+        <p className="sub">
+          Para saber cuánto ganas, registra lo que te cuesta cada producto: en <strong>Productos</strong> (campo Costo), al
+          registrar una <strong>Entrada</strong> de mercancía o con la plantilla de Excel. Desde ese momento, cada venta guarda
+          su ganancia.
+        </p>
+      </div>
+    )
+  }
+  const filas = (lista) =>
+    lista.slice(0, 8).map((x) => ({
+      nombre: x.nombre,
+      valor: Math.max(x.ganancia, 0),
+      monto: x.ganancia,
+      detalle: `margen ${porcentaje(x.margen)}`,
+    }))
+  return (
+    <>
+      {gan.ventasSinCosto > 0 && (
+        <div className="aviso-sin-costo">
+          <p>
+            {dinero.format(gan.ventasSinCosto)} de ventas no entran en la ganancia porque{' '}
+            {gan.sinCosto.length === 1 ? 'un producto no tiene' : `${gan.sinCosto.length} productos no tienen`} costo
+            registrado. Pónselo en Productos para que cuenten.
+          </p>
+          <details>
+            <summary>Ver cuáles</summary>
+            <p>{gan.sinCosto.join(', ')}</p>
+          </details>
+        </div>
+      )}
+      <div className="dos-columnas">
+        <div className="tarjeta">
+          <h3>Lo que más ganancia te deja</h3>
+          <BarrasHorizontales filas={filas(gan.productos)} />
+        </div>
+        <div className="tarjeta">
+          <h3>Ganancia por categoría</h3>
+          <BarrasHorizontales filas={filas(gan.categorias)} />
+          <p className="nota-costo sub">
+            Vendiste {dinero.format(gan.costo + gan.total)} con costo registrado: {dinero.format(gan.costo)} fue lo que te
+            costó la mercancía y {dinero.format(gan.total)} es tu ganancia.
+          </p>
+        </div>
+      </div>
+    </>
   )
 }

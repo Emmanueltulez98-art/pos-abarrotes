@@ -69,6 +69,8 @@ export async function cargarDatosDemo() {
     categoria,
     unidad,
     precio,
+    // Costo de prueba: entre 70% y 85% del precio, para que el reporte de ganancias tenga datos
+    costo: Math.round(precio * (0.7 + ((i * 7) % 16) / 100) * 100) / 100,
     existencia,
     minimo,
     popularidad,

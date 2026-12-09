@@ -21,7 +21,7 @@ function aProducto(r) {
 
 // Objeto de la app -> columnas de la base de datos
 function aFila(p) {
-  return {
+  const fila = {
     codigo: p.codigo || null,
     nombre: p.nombre,
     categoria: p.categoria || null,
@@ -30,6 +30,9 @@ function aFila(p) {
     existencia: p.existencia || 0,
     minimo: p.minimo || 0,
   }
+  // El costo solo se cambia si la pantalla lo manda (la alta rápida de la caja no lo toca)
+  if (p.costo !== undefined) fila.costo = p.costo
+  return fila
 }
 
 function traducirError(e) {

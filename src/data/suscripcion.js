@@ -21,11 +21,21 @@ export async function obtenerSuscripcion() {
     tieneCliente: !!data.stripe_customer_id,
     // ¿Alguna vez tuvo una suscripción pagada o de cortesía?
     yaPago: !!data.stripe_subscription_id || data.plan === 'cortesia',
+    // Prueba gratis de 7 días (sin tarjeta)
+    enPrueba: data.estado === 'prueba',
   }
+}
+
+// Días que le quedan a la prueba (0 si ya terminó). "Hoy" cuenta como 1.
+export function diasDePrueba(s) {
+  if (!s?.enPrueba || !s.periodoFin) return 0
+  const resta = new Date(s.periodoFin).getTime() - Date.now()
+  return resta > 0 ? Math.ceil(resta / (24 * 60 * 60 * 1000)) : 0
 }
 
 // Misma regla que la base de datos: activa o cobro en reintento, con 2 días de margen
 export function estaActiva(s) {
+  if (s?.enPrueba) return !!s.periodoFin && new Date(s.periodoFin).getTime() > Date.now()
   if (!s || !['active', 'trialing', 'past_due'].includes(s.estado)) return false
   if (!s.periodoFin) return true
   return new Date(s.periodoFin).getTime() > Date.now() - 2 * 24 * 60 * 60 * 1000

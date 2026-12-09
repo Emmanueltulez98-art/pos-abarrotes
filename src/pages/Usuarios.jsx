@@ -13,7 +13,7 @@ import { PLANES } from '../data/suscripcion.js'
 const fecha = (f) => new Date(f).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })
 
 // Ventana "Usuarios": el dueño invita cajeros y les quita el acceso
-export default function Usuarios({ correoDueno, soloConsulta = false, nivel = 'basico', alCambiarPlan, alCerrar }) {
+export default function Usuarios({ correoDueno, soloConsulta = false, nivel = 'basico', enPrueba = false, alCambiarPlan, alCerrar }) {
   const [datos, setDatos] = useState(null)
   const [cajas, setCajas] = useState(null) // { usadas, limite }
   const [error, setError] = useState('')
@@ -102,7 +102,7 @@ export default function Usuarios({ correoDueno, soloConsulta = false, nivel = 'b
                 {cajas.usadas} de {cajas.limite} cajas
               </strong>
               <span>
-                Plan {PLANES[nivel]?.nombre || 'Básico'}
+                {enPrueba ? 'Prueba gratis (como Plus)' : `Plan ${PLANES[nivel]?.nombre || 'Básico'}`}
                 {pendientes > 0 ? ` · ${pendientes} ${pendientes === 1 ? 'invitación aparta' : 'invitaciones apartan'} caja` : ''}
               </span>
             </div>

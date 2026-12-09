@@ -76,7 +76,7 @@ Deno.serve(async (req) => {
     const admin = createClient(url, llaveServicio())
     const { data: sus } = await admin
       .from('suscripciones')
-      .select('stripe_customer_id, stripe_subscription_id, estado')
+      .select('stripe_customer_id, stripe_subscription_id, estado, periodo_fin')
       .eq('tienda_id', tienda.id)
       .maybeSingle()
 
@@ -115,13 +115,19 @@ Deno.serve(async (req) => {
         )
     }
 
+    // Si todavía está en su prueba gratis, Stripe cobra hasta que la prueba termine.
+    // (Stripe pide que falten al menos 2 días; si falta menos, se cobra desde hoy.)
+    const finPrueba = sus?.estado === 'prueba' && sus.periodo_fin ? new Date(sus.periodo_fin).getTime() : 0
+    const datosSuscripcion: Stripe.Checkout.SessionCreateParams.SubscriptionData = { metadata: { tienda_id: tienda.id } }
+    if (finPrueba - Date.now() > 49 * 60 * 60 * 1000) datosSuscripcion.trial_end = Math.floor(finPrueba / 1000)
+
     const origen = origenPermitido(regreso, req)
     const sesion = await stripe.checkout.sessions.create({
       mode: 'subscription',
       customer: cliente,
       line_items: [{ price: precio, quantity: 1 }],
       client_reference_id: tienda.id,
-      subscription_data: { metadata: { tienda_id: tienda.id } },
+      subscription_data: datosSuscripcion,
       success_url: `${origen}/?pago=ok`,
       cancel_url: `${origen}/?pago=cancelado`,
       locale: 'es-419',

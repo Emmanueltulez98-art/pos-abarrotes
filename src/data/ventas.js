@@ -15,6 +15,8 @@ function aVenta(r) {
     importe: Number(p.importe),
     devuelto: Number(p.devuelto || 0),
     importeDevuelto: Number(p.importe_devuelto || 0),
+    // Costo unitario al momento de la venta (vacío si el producto no tenía costo)
+    costo: p.costo === null || p.costo === undefined ? null : Number(p.costo),
   }))
   return {
     id: r.id,

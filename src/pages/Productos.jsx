@@ -9,6 +9,7 @@ const VACIO = {
   categoria: '',
   unidad: 'pieza', // 'pieza' o 'kg' (granel)
   precio: '',
+  costo: '',
   existencia: '',
   minimo: '',
 }
@@ -79,6 +80,7 @@ export default function Productos({ soloConsulta = false }) {
     setForm({
       ...p,
       precio: String(p.precio),
+      costo: p.costo === null || p.costo === undefined ? '' : String(p.costo),
       existencia: String(p.existencia),
       minimo: p.minimo ? String(p.minimo) : '',
     })
@@ -118,10 +120,12 @@ export default function Productos({ soloConsulta = false }) {
     const precio = Number(form.precio)
     const existencia = Number(form.existencia || 0)
     const minimo = Number(form.minimo || 0)
+    const costo = String(form.costo ?? '').trim() === '' ? null : Number(form.costo)
 
     if (!nombre) return setError('Escribe el nombre del producto.')
     if (!(precio > 0)) return setError('El precio debe ser mayor a 0.')
     if (existencia < 0 || minimo < 0) return setError('La existencia y el mínimo no pueden ser negativos.')
+    if (costo !== null && !(costo >= 0)) return setError('El costo no puede ser negativo.')
     if (form.unidad === 'pieza' && (!Number.isInteger(existencia) || !Number.isInteger(minimo))) {
       return setError('Los productos por pieza no llevan decimales en existencia ni en mínimo.')
     }
@@ -136,6 +140,7 @@ export default function Productos({ soloConsulta = false }) {
         nombre,
         categoria: form.categoria.trim(),
         precio,
+        costo,
         existencia,
         minimo,
       })
@@ -325,6 +330,17 @@ export default function Productos({ soloConsulta = false }) {
                 />
               </label>
               <label>
+                Costo {esGranel ? 'por kg' : 'por pieza'}
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="Lo que te cuesta"
+                  value={form.costo}
+                  onChange={(e) => cambiar('costo', e.target.value)}
+                />
+              </label>
+              <label>
                 Existencia ({esGranel ? 'kg' : 'piezas'})
                 <input
                   type="number"
@@ -346,6 +362,8 @@ export default function Productos({ soloConsulta = false }) {
               </label>
             </div>
 
+            <MargenProducto precio={form.precio} costo={form.costo} granel={esGranel} />
+
             {error && <p className="error">{error}</p>}
 
             <div className="botones">
@@ -360,5 +378,23 @@ export default function Productos({ soloConsulta = false }) {
         </div>
       )}
     </section>
+  )
+}
+
+// Debajo del precio y el costo: cuánto se gana por pieza o por kilo
+function MargenProducto({ precio, costo, granel }) {
+  const p = Number(precio)
+  if (String(costo ?? '').trim() === '' || !(p > 0)) {
+    return <p className="nota-margen sub">Pon el costo para ver tus ganancias en Reportes.</p>
+  }
+  const c = Number(costo)
+  const gana = p - c
+  if (gana <= 0) {
+    return <p className="nota-margen alerta">El costo es igual o mayor que el precio: con este producto no ganas.</p>
+  }
+  return (
+    <p className="nota-margen">
+      Ganas <strong>{dinero.format(gana)}</strong> {granel ? 'por kg' : 'por pieza'} ({Math.round((gana / p) * 100)}% del precio).
+    </p>
   )
 }

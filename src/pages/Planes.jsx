@@ -14,11 +14,24 @@ const INCLUYE = [
 
 // Pantalla de planes: aparece antes de entrar a la app, al renovar o al cambiar de plan.
 // "actual" = { nivel, plan } de la suscripción vigente (solo al cambiar de plan).
-export default function Planes({ nombreTienda, vencida = false, actual = null, alSalir, alCerrar, alCambiado }) {
+// "finPrueba" = fecha en que termina la prueba gratis (si la tienda sigue en prueba).
+export default function Planes({
+  nombreTienda,
+  vencida = false,
+  actual = null,
+  finPrueba = null,
+  pruebaTerminada = false,
+  alSalir,
+  alCerrar,
+  alCambiado,
+}) {
   const [periodo, setPeriodo] = useState(actual?.plan === 'anual' ? 'anual' : 'mensual')
   const [abriendo, setAbriendo] = useState(null)
   const [error, setError] = useState('')
   const cambiando = Boolean(actual)
+  // Stripe solo puede esperar al final de la prueba si faltan más de 2 días (igual que crear-checkout)
+  const cobroAlFinal = !!finPrueba && new Date(finPrueba).getTime() - Date.now() > 49 * 60 * 60 * 1000
+  const fechaPrueba = finPrueba ? new Date(finPrueba).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' }) : ''
 
   async function elegir(nivel) {
     setError('')
@@ -103,14 +116,31 @@ export default function Planes({ nombreTienda, vencida = false, actual = null, a
       </header>
 
       <main className="planes-contenido">
-        <h1>{cambiando ? 'Cambia tu plan' : vencida ? 'Renueva tu suscripción' : 'Elige tu plan'}</h1>
+        <h1>
+          {cambiando
+            ? 'Cambia tu plan'
+            : pruebaTerminada
+              ? 'Tu prueba gratis terminó'
+              : vencida
+                ? 'Renueva tu suscripción'
+                : 'Elige tu plan'}
+        </h1>
         <p className="planes-intro">
           {cambiando
             ? 'Los dos planes traen todo. La diferencia es cuántas personas pueden usar la caja al mismo tiempo, cada una con su cuenta.'
-            : vencida
-              ? `${nombreTienda} está en modo consulta. Renueva para volver a vender; tu información sigue intacta.`
-              : `Activa Orbe Tienda para ${nombreTienda}. Todo incluido; eliges cuántas cajas necesitas.`}
+            : pruebaTerminada
+              ? `Para seguir vendiendo en ${nombreTienda}, elige tu plan. Todo lo que registraste durante la prueba sigue guardado.`
+              : vencida
+                ? `${nombreTienda} está en modo consulta. Renueva para volver a vender; tu información sigue intacta.`
+                : `Activa Orbe Tienda para ${nombreTienda}. Todo incluido; eliges cuántas cajas necesitas.`}
         </p>
+        {finPrueba && !cambiando && (
+          <p className="planes-prueba">
+            {cobroAlFinal
+              ? `Sigues en tu prueba gratis hasta el ${fechaPrueba}. Registras tu tarjeta hoy y el primer cobro es ese día. Si cancelas antes, no se te cobra nada.`
+              : `Tu prueba gratis termina el ${fechaPrueba}. Si eliges tu plan ahora, el primer cobro se hace hoy.`}
+          </p>
+        )}
 
         <div className="pestanas periodo-planes" role="tablist">
           <button type="button" className={periodo === 'mensual' ? 'activo' : ''} onClick={() => setPeriodo('mensual')}>

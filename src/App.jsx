@@ -16,7 +16,7 @@ import Icono from './components/Icono.jsx'
 import { usarEquipo, equipoVigente, soltarEquipo } from './data/equipo.js'
 import OtroEquipo from './pages/OtroEquipo.jsx'
 import Planes, { ConfirmandoPago, Bloqueado } from './pages/Planes.jsx'
-import { obtenerSuscripcion, estaActiva, abrirPortal } from './data/suscripcion.js'
+import { obtenerSuscripcion, estaActiva, abrirPortal, diasDePrueba } from './data/suscripcion.js'
 
 const SECCIONES = [
   { id: 'caja', nombre: 'Caja' },
@@ -151,9 +151,11 @@ export default function App() {
   async function cargarSuscripcion() {
     let s = await obtenerSuscripcion().catch(() => null)
     const params = new URLSearchParams(window.location.search)
-    if (params.get('pago') === 'ok' && !estaActiva(s)) {
+    // Pagado = activa y con suscripción de Stripe (en la prueba ya está activa, pero aún no paga)
+    const pagado = (x) => estaActiva(x) && !!x?.yaPago
+    if (params.get('pago') === 'ok' && !pagado(s)) {
       setConfirmandoPago(true)
-      for (let i = 0; i < 15 && !estaActiva(s); i++) {
+      for (let i = 0; i < 15 && !pagado(s); i++) {
         await new Promise((r) => setTimeout(r, 2000))
         s = await obtenerSuscripcion().catch(() => s)
       }
@@ -326,13 +328,14 @@ export default function App() {
   }
   // Portal de pago: una cuenta que nunca ha pagado no entra a la app hasta suscribirse
   if (!activa && !suscripcion?.yaPago) {
-    return <Planes nombreTienda={tienda?.nombre} alSalir={salir} />
+    return <Planes nombreTienda={tienda?.nombre} pruebaTerminada={!!suscripcion?.enPrueba} alSalir={salir} />
   }
   if (verPlanes) {
     return (
       <Planes
         nombreTienda={tienda?.nombre}
         vencida={soloConsulta}
+        finPrueba={suscripcion?.enPrueba ? suscripcion.periodoFin : null}
         actual={verPlanes === 'cambio' ? { nivel: suscripcion?.nivel, plan: suscripcion?.plan } : null}
         alSalir={salir}
         alCerrar={() => setVerPlanes(false)}
@@ -423,6 +426,9 @@ export default function App() {
             </button>
           </div>
         )}
+        {esDueno && !soloConsulta && suscripcion?.enPrueba && (
+          <AvisoPrueba dias={diasDePrueba(suscripcion)} fin={suscripcion.periodoFin} alElegir={() => setVerPlanes(true)} />
+        )}
         {esDueno && !soloConsulta && suscripcion?.estado === 'past_due' && (
           <div className="aviso-suscripcion">
             <p>
@@ -468,6 +474,7 @@ export default function App() {
           correoDueno={sesion?.user?.email}
           soloConsulta={soloConsulta}
           nivel={suscripcion?.nivel || 'basico'}
+          enPrueba={!!suscripcion?.enPrueba}
           alCambiarPlan={
             puedeCambiarPlan
               ? () => {
@@ -479,6 +486,32 @@ export default function App() {
           alCerrar={() => setVerUsuarios(false)}
         />
       )}
+    </div>
+  )
+}
+
+// Aviso al dueño mientras dura su prueba gratis
+function AvisoPrueba({ dias, fin, alElegir }) {
+  const fecha = new Date(fin).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })
+  const cuando = dias <= 1 ? 'Tu prueba gratis termina hoy' : dias === 2 ? 'Tu prueba gratis termina mañana' : `Te quedan ${dias} días de prueba gratis`
+  return (
+    <div className={`aviso-suscripcion${dias <= 2 ? '' : ' suave'}`}>
+      <p>
+        {dias <= 2 ? (
+          <>
+            <strong>{cuando}.</strong> Elige tu plan para seguir vendiendo sin interrupciones; todo lo que registraste se
+            queda guardado.
+          </>
+        ) : (
+          <>
+            <strong>{cuando}</strong> (hasta el {fecha}). Elige tu plan cuando quieras: no se cobra nada antes de que
+            termine tu prueba.
+          </>
+        )}
+      </p>
+      <button className="dorado" onClick={alElegir}>
+        Elegir plan
+      </button>
     </div>
   )
 }
