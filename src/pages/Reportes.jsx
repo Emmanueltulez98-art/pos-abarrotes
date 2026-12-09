@@ -186,6 +186,8 @@ export default function Reportes({ soloConsulta = false }) {
     .sort((a, b) => Number(a.existencia) - Number(b.existencia))
 
   const numVentas = datos.delPeriodo.length
+  const hayDemo = productos.some((p) => p.demo)
+  const modoPruebas = new URLSearchParams(window.location.search).has('pruebas')
   const ventasFiado = datos.delPeriodo.filter((v) => v.metodoPago === 'fiado').reduce((s, v) => s + v.total, 0)
   const totalAbonos = abonos.reduce((s, a) => s + a.monto, 0)
   const efectivoEsperado = datos.total - ventasFiado + totalAbonos
@@ -378,20 +380,23 @@ export default function Reportes({ soloConsulta = false }) {
         />
       )}
 
-      {!soloConsulta && (
-      <div className="tarjeta pruebas">
-        <h3>Datos de prueba</h3>
-        <p className="sub">
-          Carga productos de Sabritas, Bimbo, Coca-Cola y Gamesa (más 2 de granel) con 30 días de ventas simuladas.
-          Los precios son aproximados y los códigos de barras son de prueba. Se borran con un clic sin tocar tus datos reales.
-        </p>
-        <div className="botones izquierda">
-          <button className="primario" onClick={alCargarDemo}>Cargar datos de prueba</button>
-          <button className="peligro" onClick={alBorrarDemo}>Borrar datos de prueba</button>
+      {/* Datos de prueba: solo aparece si la tienda tiene datos de prueba (para borrarlos),
+          o si se abre la app con ?pruebas en la dirección (para cargarlos al hacer demostraciones) */}
+      {!soloConsulta && (hayDemo || modoPruebas) && (
+        <div className="tarjeta pruebas">
+          <h3>Datos de prueba</h3>
+          <p className="sub">
+            {hayDemo
+              ? 'Tu tienda tiene productos y ventas de prueba. Bórralos para empezar con tus datos reales; tus productos y ventas reales no se tocan.'
+              : 'Carga productos de prueba con 30 días de ventas simuladas, para hacer una demostración. Se borran con un clic sin tocar los datos reales.'}
+          </p>
+          <div className="botones izquierda">
+            {modoPruebas && !hayDemo && <button className="primario" onClick={alCargarDemo}>Cargar datos de prueba</button>}
+            {hayDemo && <button className="peligro" onClick={alBorrarDemo}>Borrar datos de prueba</button>}
+          </div>
         </div>
-        {mensaje && <p className="ok-texto">{mensaje}</p>}
-      </div>
       )}
+      {mensaje && <p className={/^(Error|No se)/.test(mensaje) ? 'error' : 'ok-texto'}>{mensaje}</p>}
     </section>
   )
 }
