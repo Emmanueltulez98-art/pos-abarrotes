@@ -7,6 +7,7 @@ import { nombreTienda, esDueno } from '../data/sesion.js'
 import { imprimir } from '../components/Impresion.jsx'
 import { TicketVenta } from '../components/Tickets.jsx'
 import { obtenerClientes, guardarCliente } from '../data/fiado.js'
+import { useConexion, esFallaDeRed } from '../lib/conexion.js'
 
 const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })
 const redondear = (n) => Math.round(n * 100) / 100
@@ -47,6 +48,7 @@ export default function Caja() {
   const [errorCobro, setErrorCobro] = useState('')
   const [ticket, setTicket] = useState(null)
   const [guardando, setGuardando] = useState(false)
+  const enLinea = useConexion()
   const [nuevo, setNuevo] = useState(null) // alta rápida: { codigo, nombre, precio, unidad }
   const [verDevoluciones, setVerDevoluciones] = useState(false)
   const [devolviendo, setDevolviendo] = useState(null) // venta recién cobrada que se va a cancelar
@@ -216,7 +218,7 @@ export default function Caja() {
   }
 
   function abrirCobro() {
-    if (!carrito.length || granel || ticket) return
+    if (!carrito.length || granel || ticket || !enLinea) return
     setErrorCobro('')
     setCobro({ metodo: 'efectivo', pago: '', cliente: null, busqueda: '', nuevo: null })
     obtenerClientes()
@@ -270,7 +272,13 @@ export default function Caja() {
       )
       setProductos(await obtenerProductos())
     } catch (err) {
-      window.alert(`No se pudo registrar la venta: ${err.message}`)
+      if (esFallaDeRed(err)) {
+        setErrorCobro(
+          'Se fue el internet y la venta no se pudo confirmar. El carrito sigue aquí. Cuando regrese la conexión, revisa en "Cancelar o devolver una venta" que no aparezca ya y vuelve a confirmar.',
+        )
+      } else {
+        window.alert(`No se pudo registrar la venta: ${err.message}`)
+      }
     } finally {
       setGuardando(false)
     }
@@ -429,8 +437,14 @@ export default function Caja() {
         <div className="sub">
           {articulos} {articulos === 1 ? 'artículo' : 'artículos'}
         </div>
-        <button className="dorado grande" disabled={!carrito.length} onClick={abrirCobro}>
-          Cobrar <small className="solo-escritorio">(F2)</small>
+        <button className="dorado grande" disabled={!carrito.length || !enLinea} onClick={abrirCobro}>
+          {enLinea ? (
+            <>
+              Cobrar <small className="solo-escritorio">(F2)</small>
+            </>
+          ) : (
+            'Sin internet'
+          )}
         </button>
         <button disabled={!carrito.length} onClick={cancelarVenta}>
           Cancelar venta
@@ -736,12 +750,15 @@ export default function Caja() {
               </p>
             )}
             {errorCobro && <p className="error">{errorCobro}</p>}
+            {!enLinea && !errorCobro && (
+              <p className="error">Sin internet: espera a que regrese la conexión para confirmar la venta.</p>
+            )}
 
             <div className="botones">
               <button type="button" onClick={cerrarCobro}>
                 Regresar
               </button>
-              <button type="submit" className="primario" disabled={!puedeConfirmar || guardando}>
+              <button type="submit" className="primario" disabled={!puedeConfirmar || guardando || !enLinea}>
                 {guardando ? 'Guardando…' : esFiadoCobro ? 'Anotar a su cuenta' : 'Confirmar venta'}
               </button>
             </div>

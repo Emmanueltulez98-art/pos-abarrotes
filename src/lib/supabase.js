@@ -1,6 +1,7 @@
 // Conexión con Supabase.
 // En tu computadora los datos salen de .env.local; en Netlify, de sus "Environment variables".
 import { createClient } from '@supabase/supabase-js'
+import { fetchVigilado, iniciarVigilancia } from './conexion.js'
 
 // Quita espacios y comillas que a veces se cuelan al copiar y pegar
 const limpiar = (v) => (v || '').trim().replace(/^["']|["']$/g, '').trim()
@@ -31,4 +32,6 @@ export const diagnostico = {
 
 export const configurado = diagnostico.url === 'ok' && diagnostico.llave === 'ok'
 
-export const supabase = configurado ? createClient(url, llave) : null
+export const supabase = configurado ? createClient(url, llave, { global: { fetch: fetchVigilado } }) : null
+
+if (configurado) iniciarVigilancia(url, llave)

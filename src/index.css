@@ -590,6 +590,22 @@ a.boton.dorado:hover { background: var(--orbita-hover); }
 .form-anular label { display: flex; flex-direction: column; gap: 0.35rem; font-weight: 600; font-size: 0.88rem; }
 .form-anular .sub { margin: 0; font-size: 0.82rem; }
 
+/* ---------- Aviso de conexión ---------- */
+.aviso-conexion { position: fixed; top: 0.75rem; left: 50%; transform: translateX(-50%); z-index: 1000; width: min(640px, calc(100% - 1.5rem)); display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 0.8rem 0.7rem 1rem; border-radius: var(--radio); box-shadow: 0 10px 30px rgba(15, 27, 61, 0.25); font-size: 0.9rem; }
+.aviso-conexion p { margin: 0; flex: 1; line-height: 1.35; }
+.aviso-conexion.sin-red { background: #7f1d1d; color: #fff; }
+.aviso-conexion.con-red { background: #14532d; color: #fff; }
+.aviso-conexion .punto { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: #fca5a5; }
+.aviso-conexion.con-red .punto { background: #86efac; }
+.aviso-conexion button { flex: none; background: #fff; color: #7f1d1d; border-color: #fff; font-weight: 700; padding: 0.4rem 0.8rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .aviso-conexion.sin-red .punto { animation: latido 1.6s ease-in-out infinite; }
+  @keyframes latido { 50% { opacity: 0.35; } }
+}
+@media (max-width: 720px) {
+  .aviso-conexion { top: 0.5rem; font-size: 0.85rem; }
+}
+
 /* ---------- Devoluciones ---------- */
 .vacio .enlace { display: block; margin: 0.9rem auto 0; font-size: 0.85rem; }
 .ventana.devolver { max-width: 640px; }
