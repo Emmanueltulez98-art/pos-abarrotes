@@ -9,6 +9,12 @@ import { camaraDisponible, crearDetector, avisoLectura, prepararSonido } from '.
 // simplemente la cierra.
 // children: un resumen que se muestra abajo (por ejemplo, el total de la venta).
 
+// Safari del iPhone: si no lee, sugerimos abrir la app en Chrome
+const ES_SAFARI_IPHONE =
+  typeof navigator !== 'undefined' &&
+  /iPhone|iPad|iPod/.test(navigator.userAgent) &&
+  !/CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent)
+
 const ESPERA_MISMO_CODIGO = 1000 // ms sin ver el código antes de volver a contarlo (evita sumar dos veces el mismo)
 
 function mensajeDeError(e) {
@@ -34,6 +40,8 @@ export default function EscanerCamara({ titulo = 'Escanear con la cámara', ayud
   const [linterna, setLinterna] = useState(null) // null: el equipo no tiene; true/false: prendida/apagada
   const [mensaje, setMensaje] = useState(null) // { texto, tipo, id }
   const [intento, setIntento] = useState(0)
+  const [sinLecturas, setSinLecturas] = useState(false) // pasan varios segundos sin leer nada
+  const [fallaLector, setFallaLector] = useState('')
 
   useEffect(() => {
     let vivo = true
@@ -41,6 +49,13 @@ export default function EscanerCamara({ titulo = 'Escanear con la cámara', ayud
     let reloj = null
     let ultimo = ''
     let ultimoMomento = 0
+    let fallasSeguidas = 0
+    let vueltas = 0
+    let pistaTimer = null
+    // Se lee solo la franja del centro (donde está el recuadro), en un lienzo:
+    // así funciona igual en iPhone y Android y es más rápido
+    const lienzo = document.createElement('canvas')
+    const ctx = lienzo.getContext('2d', { willReadFrequently: true })
 
     async function iniciar() {
       setEstado('iniciando')
@@ -53,7 +68,7 @@ export default function EscanerCamara({ titulo = 'Escanear con la cámara', ayud
       detectorListo.catch(() => {}) // se revisa abajo
       stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
       })
       if (!vivo) return
       const video = videoRef.current
@@ -62,21 +77,40 @@ export default function EscanerCamara({ titulo = 'Escanear con la cámara', ayud
       const pista = stream.getVideoTracks()[0]
       pistaRef.current = pista
       try {
-        if (pista?.getCapabilities?.().torch) setLinterna(false)
+        const cap = pista?.getCapabilities?.() || {}
+        if (cap.torch) setLinterna(false)
+        // Enfoque automático continuo donde se puede (Android)
+        if (cap.focusMode?.includes?.('continuous')) await pista.applyConstraints({ advanced: [{ focusMode: 'continuous' }] })
       } catch {
-        // Sin linterna
+        // Sin linterna o sin control de enfoque
       }
       const detector = await detectorListo
       if (!vivo) return
       setEstado('listo')
+      pistaTimer = setTimeout(() => vivo && setSinLecturas(true), 7000)
 
       async function revisar() {
         if (!vivo) return
-        if (video.readyState >= 2 && !document.hidden) {
+        const vw = video.videoWidth
+        const vh = video.videoHeight
+        if (video.readyState >= 2 && vw && vh && !document.hidden) {
           try {
-            const lecturas = await detector.detect(video)
+            // Franja central: 90% del ancho y 60% del alto, sin agrandar de más
+            const sw = Math.round(vw * 0.9)
+            const sh = Math.round(vh * 0.6)
+            const escala = Math.min(1, 1280 / sw)
+            lienzo.width = Math.round(sw * escala)
+            lienzo.height = Math.round(sh * escala)
+            ctx.drawImage(video, Math.round((vw - sw) / 2), Math.round((vh - sh) / 2), sw, sh, 0, 0, lienzo.width, lienzo.height)
+            let lecturas = await detector.detect(lienzo)
+            vueltas += 1
+            // Cada tanto se revisa la imagen completa, por si el código quedó fuera de la franja
+            if (!lecturas.length && vueltas % 4 === 0) lecturas = await detector.detect(video)
+            fallasSeguidas = 0
             const codigo = lecturas.find((l) => l.rawValue)?.rawValue?.trim()
             if (codigo && vivo) {
+              clearTimeout(pistaTimer)
+              setSinLecturas(false)
               const ahora = Date.now()
               const repetido = codigo === ultimo && ahora - ultimoMomento < ESPERA_MISMO_CODIGO
               ultimoMomento = ahora
@@ -88,8 +122,11 @@ export default function EscanerCamara({ titulo = 'Escanear con la cámara', ayud
                 if (r?.texto && vivo) setMensaje({ texto: r.texto, tipo: r.tipo || 'ok', id: ahora })
               }
             }
-          } catch {
-            // Un cuadro que no se pudo leer: seguimos con el siguiente
+          } catch (e) {
+            // Un cuadro que no se pudo leer: seguimos con el siguiente.
+            // Si falla siempre, lo mostramos para saber qué pasa.
+            fallasSeguidas += 1
+            if (fallasSeguidas === 15 && vivo) setFallaLector(e?.message || String(e))
           }
         }
         reloj = setTimeout(revisar, 120)
@@ -107,6 +144,7 @@ export default function EscanerCamara({ titulo = 'Escanear con la cámara', ayud
     return () => {
       vivo = false
       clearTimeout(reloj)
+      clearTimeout(pistaTimer)
       stream?.getTracks().forEach((t) => t.stop())
       pistaRef.current = null
     }
@@ -163,6 +201,11 @@ export default function EscanerCamara({ titulo = 'Escanear con la cámara', ayud
               </button>
             </div>
           )}
+          {estado === 'listo' && fallaLector && (
+            <div className="escaner-mensaje error" role="alert">
+              El lector tiene un problema: {fallaLector}
+            </div>
+          )}
           {mensaje && (
             <div key={mensaje.id} className={`escaner-mensaje ${mensaje.tipo}`} role="status">
               {mensaje.texto}
@@ -171,7 +214,13 @@ export default function EscanerCamara({ titulo = 'Escanear con la cámara', ayud
         </div>
 
         <div className="escaner-pie">
-          <p className="escaner-ayuda">{ayuda || 'Apunta al código de barras y mantén el celular quieto un momento.'}</p>
+          <p className="escaner-ayuda">
+            {sinLecturas
+              ? ES_SAFARI_IPHONE
+                ? '¿No lee? Aleja el producto a unos 20–30 cm con buena luz. Si aun así no lee, abre app.orbetienda.com en Chrome: en iPhone el lector funciona mejor ahí.'
+                : '¿No lee? Aleja el producto a unos 20–30 cm, que el código quede derecho dentro del recuadro y con buena luz.'
+              : ayuda || 'Apunta al código de barras y mantén el celular quieto un momento.'}
+          </p>
           {children && <div className="escaner-resumen">{children}</div>}
           <div className="escaner-botones">
             {linterna !== null && (

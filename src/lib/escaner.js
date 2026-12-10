@@ -6,8 +6,9 @@
 const FORMATOS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'codabar', 'itf', 'qr_code']
 
 const VERSIONES_CDN = [
-  'https://cdn.jsdelivr.net/npm/barcode-detector@2/dist/es/pure.min.js',
   'https://cdn.jsdelivr.net/npm/barcode-detector@3/dist/es/ponyfill.min.js',
+  'https://fastly.jsdelivr.net/npm/barcode-detector@3/dist/es/ponyfill.min.js',
+  'https://cdn.jsdelivr.net/npm/barcode-detector@2/dist/es/pure.min.js',
 ]
 
 export function camaraDisponible() {
