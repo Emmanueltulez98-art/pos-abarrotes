@@ -1,5 +1,29 @@
 // Íconos sencillos (trazos estilo "Lucide", licencia ISC) sin instalar librerías
 const TRAZOS = {
+  escanear: (
+    <>
+      <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+      <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+      <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+      <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+      <path d="M8 7v10" />
+      <path d="M12 7v10" />
+      <path d="M17 7v10" />
+    </>
+  ),
+  linterna: (
+    <>
+      <path d="M18 6c0 2-2 2-2 4v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V10c0-2-2-2-2-4V2h12z" />
+      <path d="M6 6h12" />
+      <path d="M12 12v.01" />
+    </>
+  ),
+  cerrar: (
+    <>
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </>
+  ),
   usuarios: (
     <>
       <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />

@@ -8,6 +8,7 @@ import { imprimir } from '../components/Impresion.jsx'
 import { TicketVenta } from '../components/Tickets.jsx'
 import { obtenerClientes, guardarCliente } from '../data/fiado.js'
 import { useConexion, esFallaDeRed } from '../lib/conexion.js'
+import EscanerCamara, { BotonCamara } from '../components/EscanerCamara.jsx'
 
 const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })
 const redondear = (n) => Math.round(n * 100) / 100
@@ -53,6 +54,7 @@ export default function Caja() {
   const [verDevoluciones, setVerDevoluciones] = useState(false)
   const [devolviendo, setDevolviendo] = useState(null) // venta recién cobrada que se va a cancelar
   const [errorNuevo, setErrorNuevo] = useState('')
+  const [camara, setCamara] = useState(false)
   const entradaRef = useRef(null)
 
   useEffect(() => {
@@ -82,7 +84,7 @@ export default function Caja() {
     setTimeout(() => entradaRef.current?.focus(), 0)
   }
 
-  function agregar(producto) {
+  function agregar(producto, enfocarDespues = true) {
     setEntrada('')
     setAviso('')
     setSeleccion(0)
@@ -105,7 +107,29 @@ export default function Caja() {
         },
       ]
     })
-    enfocar()
+    if (enfocarDespues) enfocar()
+  }
+
+  // Código leído con la cámara del celular
+  function porCamara(codigo) {
+    const producto = productos.find((p) => p.codigo === codigo)
+    if (producto) {
+      if (producto.unidad === 'kg') {
+        // Granel: se cierra la cámara para capturar los kilos o el dinero
+        setCamara(false)
+        agregar(producto)
+        return null
+      }
+      agregar(producto, false)
+      return { texto: `${producto.nombre} · ${dinero.format(producto.precio)}`, tipo: 'ok' }
+    }
+    if (esDueno()) {
+      setCamara(false)
+      setErrorNuevo('')
+      setNuevo({ codigo, nombre: '', precio: '', unidad: 'pieza' })
+      return null
+    }
+    return { texto: `El código ${codigo} no está dado de alta. Pídele al dueño que lo registre.`, tipo: 'error' }
   }
 
   function alPresionarTecla(e) {
@@ -326,19 +350,22 @@ export default function Caja() {
     <section className="caja">
       <div className="caja-izq">
         <div className="entrada-caja">
-          <input
-            ref={entradaRef}
-            className="buscador"
-            autoFocus
-            placeholder="Escanea el código o escribe el nombre del producto…"
-            value={entrada}
-            onChange={(e) => {
-              setEntrada(e.target.value)
-              setSeleccion(0)
-              setAviso('')
-            }}
-            onKeyDown={alPresionarTecla}
-          />
+          <div className="buscador-con-camara">
+            <input
+              ref={entradaRef}
+              className="buscador"
+              autoFocus
+              placeholder="Escanea el código o escribe el nombre del producto…"
+              value={entrada}
+              onChange={(e) => {
+                setEntrada(e.target.value)
+                setSeleccion(0)
+                setAviso('')
+              }}
+              onKeyDown={alPresionarTecla}
+            />
+            <BotonCamara onClick={() => setCamara(true)} />
+          </div>
           {sugerencias.length > 0 && (
             <ul className="sugerencias">
               {sugerencias.map((p, i) => (
@@ -830,6 +857,17 @@ export default function Caja() {
             </button>
           </div>
         </div>
+      )}
+      {camara && (
+        <EscanerCamara
+          titulo="Cobrar con la cámara"
+          ayuda="Apunta al código de barras. Cada producto que leas se suma a la venta."
+          onDetectar={porCamara}
+          onCerrar={() => setCamara(false)}
+        >
+          <span>{articulos === 1 ? '1 artículo' : `${articulos} artículos`}</span>
+          <strong>{dinero.format(total)}</strong>
+        </EscanerCamara>
       )}
     </section>
   )

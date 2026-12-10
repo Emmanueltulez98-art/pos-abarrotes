@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { obtenerProductos, guardarProducto } from '../data/productos.js'
 import { obtenerEntradas, registrarEntrada } from '../data/entradas.js'
 import { esDueno } from '../data/sesion.js'
+import EscanerCamara, { BotonCamara } from '../components/EscanerCamara.jsx'
 
 const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })
 const redondear = (n) => Math.round(n * 100) / 100
@@ -26,6 +27,7 @@ export default function Entradas() {
   const [errorNuevo, setErrorNuevo] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [abierta, setAbierta] = useState(null)
+  const [camara, setCamara] = useState(false)
   const entradaRef = useRef(null)
   const cantidadRefs = useRef({})
 
@@ -62,7 +64,7 @@ export default function Entradas() {
     setTimeout(() => entradaRef.current?.focus(), 0)
   }
 
-  function agregar(producto) {
+  function agregar(producto, enfocarDespues = true) {
     setEntrada('')
     setAviso('')
     setExito('')
@@ -72,7 +74,7 @@ export default function Entradas() {
       // Ya estaba: si es por pieza suma 1, si es granel enfoca su cantidad
       if (producto.unidad === 'pieza') {
         setLista((l) => l.map((x, j) => (j === i ? { ...x, cantidad: String((Number(x.cantidad) || 0) + 1) } : x)))
-        enfocar()
+        if (enfocarDespues) enfocar()
       } else {
         setTimeout(() => cantidadRefs.current[producto.id]?.focus(), 0)
       }
@@ -87,7 +89,36 @@ export default function Entradas() {
       },
     ])
     if (producto.unidad === 'kg') setTimeout(() => cantidadRefs.current[producto.id]?.focus(), 0)
-    else enfocar()
+    else if (enfocarDespues) enfocar()
+  }
+
+  // Código leído con la cámara del celular
+  function porCamara(codigo) {
+    const producto = productos.find((p) => p.codigo === codigo)
+    if (producto) {
+      if (producto.unidad === 'kg') {
+        // Granel: se cierra la cámara para escribir los kilos que llegaron
+        setCamara(false)
+        agregar(producto)
+        return null
+      }
+      // Si ya está en la lista suma 1; si no, lo agrega con 1 pieza
+      setLista((l) => {
+        const i = l.findIndex((x) => x.producto.id === producto.id)
+        if (i >= 0) return l.map((x, j) => (j === i ? { ...x, cantidad: String((Number(x.cantidad) || 0) + 1) } : x))
+        return [...l, { producto, cantidad: '1', costo: producto.costo ? String(producto.costo) : '' }]
+      })
+      setAviso('')
+      setExito('')
+      return { texto: `${producto.nombre} +1`, tipo: 'ok' }
+    }
+    if (esDueno()) {
+      setCamara(false)
+      setErrorNuevo('')
+      setNuevo({ ...NUEVO_VACIO, codigo })
+      return null
+    }
+    return { texto: `El código ${codigo} no está dado de alta. Pídele al dueño que lo registre.`, tipo: 'error' }
   }
 
   function alPresionarTecla(e) {
@@ -221,19 +252,22 @@ export default function Entradas() {
       <div className="caja">
         <div className="caja-izq">
           <div className="entrada-caja">
-            <input
-              ref={entradaRef}
-              className="buscador"
-              autoFocus
-              placeholder="Escanea el código o escribe el nombre del producto que llegó…"
-              value={entrada}
-              onChange={(e) => {
-                setEntrada(e.target.value)
-                setSeleccion(0)
-                setAviso('')
-              }}
-              onKeyDown={alPresionarTecla}
-            />
+            <div className="buscador-con-camara">
+              <input
+                ref={entradaRef}
+                className="buscador"
+                autoFocus
+                placeholder="Escanea el código o escribe el nombre del producto que llegó…"
+                value={entrada}
+                onChange={(e) => {
+                  setEntrada(e.target.value)
+                  setSeleccion(0)
+                  setAviso('')
+                }}
+                onKeyDown={alPresionarTecla}
+              />
+              <BotonCamara onClick={() => setCamara(true)} />
+            </div>
             {sugerencias.length > 0 && (
               <ul className="sugerencias">
                 {sugerencias.map((p, i) => (
@@ -475,6 +509,17 @@ export default function Entradas() {
             </div>
           </form>
         </div>
+      )}
+      {camara && (
+        <EscanerCamara
+          titulo="Recibir mercancía con la cámara"
+          ayuda="Apunta al código de cada pieza que llegó. Cada lectura suma 1 a la lista."
+          onDetectar={porCamara}
+          onCerrar={() => setCamara(false)}
+        >
+          <span>Productos en la lista</span>
+          <strong>{lista.length}</strong>
+        </EscanerCamara>
       )}
     </section>
   )

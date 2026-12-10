@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { obtenerProductos, guardarProducto, eliminarProducto } from '../data/productos.js'
 import ImportarProductos from './ImportarProductos.jsx'
+import EscanerCamara, { BotonCamara } from '../components/EscanerCamara.jsx'
 
 // Formulario vacío para un producto nuevo
 const VACIO = {
@@ -39,6 +40,7 @@ export default function Productos({ soloConsulta = false }) {
   const [form, setForm] = useState(null) // null = formulario cerrado
   const [error, setError] = useState('')
   const [importando, setImportando] = useState(false)
+  const [camara, setCamara] = useState(null) // 'buscar' | 'form' | null
   const buscadorRef = useRef(null)
   const nombreRef = useRef(null)
 
@@ -107,6 +109,26 @@ export default function Productos({ soloConsulta = false }) {
       abrirNuevo(texto)
       setBusqueda('')
     }
+  }
+
+  // Código leído con la cámara: en el buscador abre el producto (o uno nuevo con ese código);
+  // en el formulario llena el campo de código
+  function porCamara(codigo) {
+    const donde = camara
+    setCamara(null)
+    if (donde === 'form') {
+      setForm((f) => (f ? { ...f, codigo } : f))
+      setTimeout(() => nombreRef.current?.focus(), 0)
+      return null
+    }
+    const encontrado = productos.find((p) => p.codigo === codigo)
+    if (soloConsulta) {
+      setBusqueda(codigo)
+      return null
+    }
+    if (encontrado) abrirEditar(encontrado)
+    else abrirNuevo(codigo)
+    return null
   }
 
   function cambiar(campo, valor) {
@@ -182,15 +204,18 @@ export default function Productos({ soloConsulta = false }) {
         )}
       </div>
 
-      <input
-        ref={buscadorRef}
-        className="buscador"
-        autoFocus
-        placeholder="Buscar por nombre, categoría o escanear código de barras…"
-        value={busqueda}
-        onChange={(e) => setBusqueda(e.target.value)}
-        onKeyDown={alPresionarTeclaBuscador}
-      />
+      <div className="buscador-con-camara">
+        <input
+          ref={buscadorRef}
+          className="buscador"
+          autoFocus
+          placeholder="Buscar por nombre, categoría o escanear código de barras…"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+          onKeyDown={alPresionarTeclaBuscador}
+        />
+        <BotonCamara onClick={() => setCamara('buscar')} etiqueta="Buscar un producto con la cámara" />
+      </div>
 
       {filtrados.length === 0 ? (
         <div className="vacio">
@@ -262,18 +287,25 @@ export default function Productos({ soloConsulta = false }) {
 
             <label>
               Código de barras <small>(opcional, puedes escanearlo)</small>
-              <input
-                autoFocus={!form.codigo}
-                value={form.codigo}
-                onChange={(e) => cambiar('codigo', e.target.value)}
-                onKeyDown={(e) => {
-                  // El lector manda "Enter" al terminar: pasamos al nombre en vez de guardar
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    nombreRef.current?.focus()
-                  }
-                }}
-              />
+              <span className="campo-con-camara">
+                <input
+                  autoFocus={!form.codigo}
+                  value={form.codigo}
+                  onChange={(e) => cambiar('codigo', e.target.value)}
+                  onKeyDown={(e) => {
+                    // El lector manda "Enter" al terminar: pasamos al nombre en vez de guardar
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      nombreRef.current?.focus()
+                    }
+                  }}
+                />
+                <BotonCamara
+                  className="boton-camara chico"
+                  onClick={() => setCamara('form')}
+                  etiqueta="Leer el código con la cámara"
+                />
+              </span>
             </label>
 
             <label>
@@ -376,6 +408,18 @@ export default function Productos({ soloConsulta = false }) {
             </div>
           </form>
         </div>
+      )}
+      {camara && (
+        <EscanerCamara
+          titulo={camara === 'form' ? 'Leer el código del producto' : 'Buscar con la cámara'}
+          ayuda={
+            camara === 'form'
+              ? 'Apunta al código de barras del producto.'
+              : 'Apunta al código: si el producto existe se abre, y si no, lo das de alta.'
+          }
+          onDetectar={porCamara}
+          onCerrar={() => setCamara(null)}
+        />
       )}
     </section>
   )
