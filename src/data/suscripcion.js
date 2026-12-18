@@ -2,6 +2,16 @@
 import { supabase } from '../lib/supabase.js'
 import { tiendaId } from './sesion.js'
 
+// Beta gratis (17 dic 2026): todas las tiendas operan sin pagar, con 2 cajas.
+// La regla real vive en la base de datos (supabase/12_beta_gratis.sql); esto solo oculta
+// las pantallas de planes. Para volver a cobrar: poner false y correr de nuevo la regla de cobro.
+export const BETA_GRATIS = true
+export const CAJAS_BETA = 2
+
+// Liga de pago de Stripe donde la persona elige cuánto aporta ("Apoya el proyecto").
+// Es pública (no es una llave secreta). Mientras esté vacía, el botón no aparece.
+export const LIGA_APOYO = ''
+
 // Precios por plan. Cada usuario que entra a la tienda ocupa una caja (el dueño cuenta como 1).
 export const PLANES = {
   basico: { nombre: 'Básico', cajas: 2, mensual: 149, anual: 1490 },
@@ -35,6 +45,7 @@ export function diasDePrueba(s) {
 
 // Misma regla que la base de datos: activa o cobro en reintento, con 2 días de margen
 export function estaActiva(s) {
+  if (BETA_GRATIS) return true
   if (s?.enPrueba) return !!s.periodoFin && new Date(s.periodoFin).getTime() > Date.now()
   if (!s || !['active', 'trialing', 'past_due'].includes(s.estado)) return false
   if (!s.periodoFin) return true

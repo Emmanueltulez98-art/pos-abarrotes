@@ -17,7 +17,7 @@ import Guia, { leerVistos } from './pages/Guia.jsx'
 import { usarEquipo, equipoVigente, soltarEquipo } from './data/equipo.js'
 import OtroEquipo from './pages/OtroEquipo.jsx'
 import Planes, { ConfirmandoPago, Bloqueado } from './pages/Planes.jsx'
-import { obtenerSuscripcion, estaActiva, abrirPortal, diasDePrueba } from './data/suscripcion.js'
+import { obtenerSuscripcion, estaActiva, abrirPortal, diasDePrueba, BETA_GRATIS, CAJAS_BETA, LIGA_APOYO } from './data/suscripcion.js'
 
 const SECCIONES = [
   { id: 'caja', nombre: 'Caja' },
@@ -38,6 +38,18 @@ export default function App() {
   const [avisoGuiaCerrado, setAvisoGuiaCerrado] = useState(false)
   const [recuperando, setRecuperando] = useState(false) // true al abrir el enlace de recuperación
   const [suscripcion, setSuscripcion] = useState(null)
+  const [avisoBetaCerrado, setAvisoBetaCerrado] = useState(false)
+  // Stripe regresa con ?apoyo=gracias después de una aportación
+  const [graciasApoyo, setGraciasApoyo] = useState(() => {
+    try {
+      const p = new URLSearchParams(window.location.search)
+      if (p.get('apoyo') !== 'gracias') return false
+      window.history.replaceState(null, '', window.location.pathname)
+      return true
+    } catch {
+      return false
+    }
+  })
   const [verPlanes, setVerPlanes] = useState(false) // false, true (renovar) o 'cambio' (cambiar de plan)
   const [equipos, setEquipos] = useState(null) // { limite, otras } cuando la cuenta ya está abierta en otro equipo
   const [excedida, setExcedida] = useState(false) // cajero de una tienda con más cajas de las de su plan
@@ -295,8 +307,9 @@ export default function App() {
         <div className="ventana">
           <h2>{tienda?.nombre}</h2>
           <p className="sub">
-            La tienda tiene más cajeros de los que incluye su plan, así que por ahora los cajeros no pueden entrar. Avísale
-            al dueño: puede quitar usuarios o cambiar al plan Plus.
+            {BETA_GRATIS
+              ? `Durante la beta cada tienda tiene ${CAJAS_BETA} cajas y esta tiene más cajeros, así que por ahora los cajeros no pueden entrar. Avísale al dueño para que quite usuarios.`
+              : 'La tienda tiene más cajeros de los que incluye su plan, así que por ahora los cajeros no pueden entrar. Avísale al dueño: puede quitar usuarios o cambiar al plan Plus.'}
           </p>
           <button
             className="primario"
@@ -370,6 +383,24 @@ export default function App() {
     }
     setAvisoGuiaCerrado(true)
   }
+  // Aviso de la beta: se muestra hasta que el dueño lo cierra
+  const claveAvisoBeta = `orbe-beta-aviso-${sesion?.user?.id || ''}`
+  let avisoBetaGuardado = false
+  try {
+    avisoBetaGuardado = window.localStorage.getItem(claveAvisoBeta) === 'cerrado'
+  } catch {
+    /* sin almacenamiento */
+  }
+  const mostrarAvisoBeta = !avisoBetaCerrado && !avisoBetaGuardado
+  function cerrarAvisoBeta() {
+    try {
+      window.localStorage.setItem(claveAvisoBeta, 'cerrado')
+    } catch {
+      /* sin almacenamiento */
+    }
+    setAvisoBetaCerrado(true)
+  }
+
   function irAGuia() {
     cerrarAvisoGuia()
     setSeccion('guia')
@@ -416,7 +447,13 @@ export default function App() {
               <span className="solo-escritorio">Usuarios</span>
             </button>
           )}
-          {esDueno && suscripcion?.tieneCliente && (
+          {esDueno && LIGA_APOYO && (
+            <a className="boton boton-apoyo" href={LIGA_APOYO} target="_blank" rel="noopener noreferrer" title="Apoya el proyecto">
+              <Icono nombre="corazon" tam={18} />
+              <span className="solo-escritorio">Apoya el proyecto</span>
+            </a>
+          )}
+          {!BETA_GRATIS && esDueno && suscripcion?.tieneCliente && (
             <button onClick={administrarSuscripcion} title="Mi suscripción">
               <Icono nombre="tarjeta" tam={18} />
               <span className="solo-escritorio">Mi suscripción</span>
@@ -455,10 +492,10 @@ export default function App() {
             </button>
           </div>
         )}
-        {esDueno && !soloConsulta && suscripcion?.enPrueba && (
+        {!BETA_GRATIS && esDueno && !soloConsulta && suscripcion?.enPrueba && (
           <AvisoPrueba dias={diasDePrueba(suscripcion)} fin={suscripcion.periodoFin} alElegir={() => setVerPlanes(true)} />
         )}
-        {esDueno && !soloConsulta && suscripcion?.estado === 'past_due' && (
+        {!BETA_GRATIS && esDueno && !soloConsulta && suscripcion?.estado === 'past_due' && (
           <div className="aviso-suscripcion">
             <p>
               <strong>No pudimos cobrar tu suscripción.</strong> Actualiza tu tarjeta para no perder el acceso a la caja.
@@ -468,10 +505,38 @@ export default function App() {
             </button>
           </div>
         )}
-        {esDueno && !soloConsulta && suscripcion?.cancelarAlFinal && (
+        {!BETA_GRATIS && esDueno && !soloConsulta && suscripcion?.cancelarAlFinal && (
           <div className="aviso-suscripcion suave">
             <p>Cancelaste tu suscripción: la caja funcionará hasta el {finPeriodo}.</p>
             <button onClick={administrarSuscripcion}>Reactivar</button>
+          </div>
+        )}
+        {BETA_GRATIS && esDueno && graciasApoyo && (
+          <div className="aviso-suscripcion suave aviso-apoyo">
+            <p>
+              <strong>Gracias por apoyar a Orbe Tienda.</strong> Tu aportación nos ayuda a mantener la app gratis y a
+              seguir mejorándola.
+            </p>
+            <button onClick={() => setGraciasApoyo(false)}>Cerrar</button>
+          </div>
+        )}
+        {BETA_GRATIS && esDueno && !graciasApoyo && mostrarAvisoBeta && (
+          <div className="aviso-suscripcion suave aviso-apoyo">
+            <p>
+              <strong>Orbe Tienda es gratis durante la beta.</strong>{' '}
+              {LIGA_APOYO
+                ? 'Si te ayuda en tu negocio, puedes apoyar el proyecto con lo que quieras. Es voluntario.'
+                : 'Si algo falla o se te ocurre una mejora, escríbenos por WhatsApp al 392 123 0001.'}
+            </p>
+            <div className="aviso-apoyo-botones">
+              {LIGA_APOYO && (
+                <a className="boton dorado" href={LIGA_APOYO} target="_blank" rel="noopener noreferrer">
+                  <Icono nombre="corazon" tam={18} />
+                  Apoya el proyecto
+                </a>
+              )}
+              <button onClick={cerrarAvisoBeta}>Cerrar</button>
+            </div>
           </div>
         )}
         {mostrarAvisoGuia && seccion !== 'guia' && (
@@ -519,8 +584,9 @@ export default function App() {
           soloConsulta={soloConsulta}
           nivel={suscripcion?.nivel || 'basico'}
           enPrueba={!!suscripcion?.enPrueba}
+          beta={BETA_GRATIS}
           alCambiarPlan={
-            puedeCambiarPlan
+            puedeCambiarPlan && !BETA_GRATIS
               ? () => {
                   setVerUsuarios(false)
                   setVerPlanes('cambio')

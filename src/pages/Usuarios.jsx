@@ -13,7 +13,7 @@ import { PLANES } from '../data/suscripcion.js'
 const fecha = (f) => new Date(f).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })
 
 // Ventana "Usuarios": el dueño invita cajeros y les quita el acceso
-export default function Usuarios({ correoDueno, soloConsulta = false, nivel = 'basico', enPrueba = false, alCambiarPlan, alCerrar }) {
+export default function Usuarios({ correoDueno, soloConsulta = false, nivel = 'basico', enPrueba = false, beta = false, alCambiarPlan, alCerrar }) {
   const [datos, setDatos] = useState(null)
   const [cajas, setCajas] = useState(null) // { usadas, limite }
   const [error, setError] = useState('')
@@ -102,11 +102,11 @@ export default function Usuarios({ correoDueno, soloConsulta = false, nivel = 'b
                 {cajas.usadas} de {cajas.limite} cajas
               </strong>
               <span>
-                {enPrueba ? 'Prueba gratis (como Plus)' : `Plan ${PLANES[nivel]?.nombre || 'Básico'}`}
+                {beta ? 'Beta gratis' : enPrueba ? 'Prueba gratis (como Plus)' : `Plan ${PLANES[nivel]?.nombre || 'Básico'}`}
                 {pendientes > 0 ? ` · ${pendientes} ${pendientes === 1 ? 'invitación aparta' : 'invitaciones apartan'} caja` : ''}
               </span>
             </div>
-            {nivel !== 'plus' && alCambiarPlan && (
+            {!beta && nivel !== 'plus' && alCambiarPlan && (
               <button className="dorado" onClick={alCambiarPlan}>
                 Cambiar a Plus ({PLANES.plus.cajas} cajas)
               </button>
@@ -115,9 +115,9 @@ export default function Usuarios({ correoDueno, soloConsulta = false, nivel = 'b
         )}
         {excedida && (
           <p className="error">
-            Tienes más cajeros de los que incluye tu plan, así que ningún cajero puede entrar. Quita{' '}
+            {beta ? `Durante la beta cada tienda tiene ${cajas.limite} cajas contándote a ti` : 'Tienes más cajeros de los que incluye tu plan'}, así que ningún cajero puede entrar. Quita{' '}
             {cajas.usadas - cajas.limite === 1 ? 'a 1 cajero' : `a ${cajas.usadas - cajas.limite} cajeros`}
-            {nivel !== 'plus' ? ' o cambia al plan Plus' : ''}.
+            {!beta && nivel !== 'plus' ? ' o cambia al plan Plus' : ''}.
           </p>
         )}
 
@@ -181,8 +181,10 @@ export default function Usuarios({ correoDueno, soloConsulta = false, nivel = 'b
         {!soloConsulta && lleno && (
           <div className="form-invitar">
             <p className="sub">
-              Ya usas todas las cajas de tu plan.{' '}
-              {nivel !== 'plus'
+              {beta ? 'Ya usas las cajas de la beta.' : 'Ya usas todas las cajas de tu plan.'}{' '}
+              {beta
+                ? 'Para invitar a alguien más, quita a un cajero o cancela una invitación.'
+                : nivel !== 'plus'
                 ? alCambiarPlan
                   ? `Para invitar a alguien más, cambia al plan Plus (${PLANES.plus.cajas} cajas).`
                   : 'Para invitar a alguien más necesitas el plan Plus.'

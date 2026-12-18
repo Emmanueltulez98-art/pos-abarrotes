@@ -1024,3 +1024,20 @@ button.escaner-x:hover:not(:disabled) { background: rgba(255, 255, 255, 0.22); b
   .escaner-pie { padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
   .escaner-botones .primario { flex: 1; }
 }
+
+/* ===== Beta gratis: apoyar el proyecto ===== */
+.usuario a.boton-apoyo {
+  flex-basis: 100%; justify-content: flex-start; gap: 0.5rem; margin-bottom: 0.35rem;
+  padding: 0.4rem 0.65rem; font-size: 0.82rem; font-weight: 700;
+  border: 1px solid var(--orbita); border-radius: var(--radio-chico);
+  background: var(--orbita); color: var(--noche);
+}
+.usuario a.boton-apoyo:hover { background: var(--orbita-hover); border-color: var(--orbita-hover); }
+.aviso-apoyo-botones { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.aviso-apoyo-botones a.boton { gap: 0.45rem; padding: 0.55rem 1rem; }
+.usuario button[title='Usuarios'] { flex-basis: 100%; justify-content: flex-start; gap: 0.5rem; margin-bottom: 0.35rem; }
+@media (max-width: 720px) {
+  .usuario button[title='Usuarios'] { flex-basis: auto; margin: 0; }
+  .usuario a.boton-apoyo { flex-basis: auto; margin: 0; padding: 0.45rem; }
+  .usuario { flex-wrap: nowrap; gap: 0.15rem; }
+}
