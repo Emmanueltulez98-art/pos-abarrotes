@@ -10,7 +10,7 @@ export const CAJAS_BETA = 2
 
 // Liga de pago de Stripe donde la persona elige cuánto aporta ("Apoya el proyecto").
 // Es pública (no es una llave secreta). Mientras esté vacía, el botón no aparece.
-export const LIGA_APOYO = ''
+export const LIGA_APOYO = 'https://buy.stripe.com/28EbJ1eYD9ou0ogc75aMU00'
 
 // Precios por plan. Cada usuario que entra a la tienda ocupa una caja (el dueño cuenta como 1).
 export const PLANES = {
